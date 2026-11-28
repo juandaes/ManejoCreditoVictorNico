@@ -1,0 +1,1758 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="description" content="Control de préstamos: capital, intereses mensuales, pagos y abonos a capital.">
+<title>Créditos</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%231F5FBF'/><circle cx='50' cy='50' r='28' fill='none' stroke='white' stroke-width='8'/><path d='M50 34v32M41 42c0-5 18-5 18 1s-18 5-18 11 18 6 18 1' fill='none' stroke='white' stroke-width='6' stroke-linecap='round'/></svg>">
+<style>
+  /* Colores por función. Contraste medido sobre --cell (claro / oscuro):
+     label 21:1 / 17:1 · secondary 5.2:1 / 7.7:1 · accent 5.6:1 / 7.1:1 · ok 5.0:1 / 8.9:1
+     warn 5.2:1 / 8.3:1 · danger 5.7:1 / 6.0:1 */
+  :root{
+    --bg:#F2F2F7; --cell:#FFFFFF; --cell-2:#F2F2F7; --fill:rgba(120,120,128,.12); --fill-2:rgba(120,120,128,.2);
+    --label:#000000; --secondary:#6C6C70; --sep:rgba(60,60,67,.18);
+    --accent:#1F5FBF; --on-accent:#FFFFFF; --accent-tint:rgba(31,95,191,.12);
+    --ok:#1A7F45; --ok-tint:rgba(26,127,69,.12);
+    --warn:#B25000; --warn-tint:#FFF1E5;
+    --danger:#C4281C; --danger-tint:#FDECEA;
+    --bar:rgba(249,249,251,.72); --bar-line:rgba(0,0,0,.08);
+    --shadow:0 1px 2px rgba(0,0,0,.04),0 6px 20px rgba(0,0,0,.05);
+    --sans:system-ui,-apple-system,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --rounded:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#000000; --cell:#1C1C1E; --cell-2:#2C2C2E; --fill:rgba(118,118,128,.24); --fill-2:rgba(118,118,128,.36);
+      --label:#FFFFFF; --secondary:#AEAEB2; --sep:rgba(84,84,88,.6);
+      --accent:#5AA0FF; --on-accent:#000000; --accent-tint:rgba(90,160,255,.18);
+      --ok:#32D74B; --ok-tint:rgba(50,215,75,.16);
+      --warn:#FF9F0A; --warn-tint:#3A2A12;
+      --danger:#FF6961; --danger-tint:#3D1A18;
+      --bar:rgba(28,28,30,.72); --bar-line:rgba(255,255,255,.1);
+      --shadow:none;
+      color-scheme:dark;
+    }
+  }
+  @media (prefers-contrast:more){ :root{ --secondary:#48484A; --sep:rgba(60,60,67,.45); --bar:var(--cell); } }
+  @media (prefers-contrast:more) and (prefers-color-scheme:dark){ :root{ --secondary:#D1D1D6; } }
+
+  html{font-size:17px}
+  @supports (font:-apple-system-body){ html{font:-apple-system-body} }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:var(--sans);font-size:1rem;line-height:1.3;background:var(--bg);color:var(--label);
+       -webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;padding-bottom:calc(128px + env(safe-area-inset-bottom));overflow-x:hidden}
+  body.sheet-open{overflow:hidden}
+  .wrap{max-width:640px;margin:0 auto;padding:0 16px}
+  [hidden]{display:none!important}
+  .num{font-variant-numeric:tabular-nums}
+  .muted{color:var(--secondary)}
+  .small{font-size:.8125rem;line-height:1.35}
+  b,strong{font-weight:600}
+  :focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:8px}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  svg{flex:none}
+
+  /* ---- encabezado ---- */
+  header.nav{padding:calc(10px + env(safe-area-inset-top)) 0 4px;position:sticky;top:0;z-index:30;background:var(--bg)}
+  .nav-top{display:flex;align-items:center;justify-content:space-between;min-height:44px;gap:8px}
+  .back{display:inline-flex;align-items:center;gap:2px;border:0;background:none;color:var(--accent);font:inherit;padding:0 8px 0 0;min-height:44px;cursor:pointer;margin-left:-6px}
+  .back svg{width:26px;height:26px}
+  .nav-actions{display:flex;gap:4px;margin-left:auto}
+  header.nav h1{margin:0;font-size:2rem;font-weight:700;letter-spacing:.01em;line-height:1.15;overflow-wrap:anywhere}
+  .sub-title{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--secondary);font-size:.875rem;margin-top:2px;min-height:1.2em}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block;flex:none}
+  .dot.off{background:var(--danger)}.dot.wait{background:var(--warn)}
+
+  main.wrap{padding-top:4px}
+  #view{animation:fade .18s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+  /* ---- grupos ---- */
+  .grp-h{margin:24px 4px 8px;font-size:.8125rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--secondary);display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:20px}
+  .grp-h .num{text-transform:none;letter-spacing:0;font-weight:600}
+  .grp-h.danger{color:var(--danger)} .grp-h.warn{color:var(--warn)}
+  .grp-f{margin:8px 4px 0;font-size:.8125rem;color:var(--secondary);line-height:1.4}
+  .card{background:var(--cell);border-radius:14px;overflow:hidden;box-shadow:var(--shadow)}
+  .card.pad{padding:16px}
+  .card + .card{margin-top:12px}
+
+  /* ---- resumen ---- */
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .stat{background:var(--cell);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow);min-width:0}
+  .stat.wide{grid-column:1/-1}
+  .stat .l{font-size:.8125rem;color:var(--secondary);display:flex;align-items:center;gap:6px}
+  .stat .v{font-family:var(--rounded);font-variant-numeric:tabular-nums;font-size:1.375rem;font-weight:700;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stat.wide .v{font-size:2rem}
+  .stat.danger .v{color:var(--danger)}
+  .stat .s{font-size:.8125rem;color:var(--secondary);margin-top:2px}
+
+  /* ---- filas ---- */
+  .item{display:flex;align-items:center;gap:12px;padding:10px 12px 10px 16px;min-height:64px;position:relative;width:100%;border:0;background:none;font:inherit;color:inherit;text-align:left;text-decoration:none}
+  a.item,button.item{cursor:pointer}
+  a.item:active,button.item:active{background:var(--fill)}
+  .item + .item::before,.frow + .frow::before{content:"";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--sep);transform:scaleY(.5);transform-origin:top}
+  .item.has-av + .item.has-av::before{left:68px}
+  .item .main{flex:1;min-width:0}
+  .item .t1{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:500}
+  .item .t2{font-size:.875rem;color:var(--secondary);margin-top:3px}
+  .item .amt{font-family:var(--rounded);font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap;text-align:right}
+  .item .amt small{display:block;font-family:var(--sans);font-weight:400;color:var(--secondary);font-size:.75rem;margin-top:2px}
+  .chev{color:var(--secondary);opacity:.6;width:18px;height:18px}
+  .av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:.9375rem;flex:none;background:var(--accent-tint);color:var(--accent)}
+  .av.danger{background:var(--danger-tint);color:var(--danger)} .av.warn{background:var(--warn-tint);color:var(--warn)} .av.ok{background:var(--ok-tint);color:var(--ok)}
+  .cobro{display:flex;flex-direction:column;position:relative}
+  .cobro + .cobro::before{content:"";position:absolute;top:0;left:68px;right:0;height:1px;background:var(--sep);transform:scaleY(.5)}
+  .cobro .acts{display:flex;gap:8px;padding:0 12px 12px 16px;margin-top:-2px}
+  .cobro .acts .btn{flex:1 1 0;min-width:0;padding:8px 10px}
+
+  /* ---- chips de estado ---- */
+  .chip{display:inline-flex;align-items:center;gap:4px;font-size:.75rem;font-weight:600;padding:2px 8px;border-radius:999px;line-height:1.5;white-space:nowrap}
+  .chip.ok{background:var(--ok-tint);color:var(--ok)}
+  .chip.warn{background:var(--warn-tint);color:var(--warn)}
+  .chip.danger{background:var(--danger-tint);color:var(--danger)}
+  .chip.neutral{background:var(--fill);color:var(--secondary)}
+  .chip.accent{background:var(--accent-tint);color:var(--accent)}
+
+  /* ---- botones ---- */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;background:var(--accent);color:var(--on-accent);border-radius:12px;font:inherit;font-weight:600;padding:12px 18px;cursor:pointer;min-height:50px;text-decoration:none;white-space:nowrap}
+  .btn:active{opacity:.7}
+  .btn.block{width:100%;margin-top:16px}
+  .btn.ghost{background:var(--fill);color:var(--accent)}
+  .btn.ok{background:var(--ok-tint);color:var(--ok)}
+  .btn.danger{background:var(--fill);color:var(--danger)}
+  .btn.danger-solid{background:var(--danger);color:#fff}
+  .btn.sm{font-size:.9375rem;padding:8px 14px;min-height:44px;border-radius:10px}
+  .btn[disabled]{opacity:.4;cursor:not-allowed}
+  .btn svg,.icon-btn svg{width:20px;height:20px}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .btn-row .btn{flex:1 1 auto}
+  .link-btn{border:0;background:none;color:var(--accent);font:inherit;font-size:1rem;padding:10px 6px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  .link-btn.strong{font-weight:600}
+  .link-btn[disabled]{opacity:.4;cursor:not-allowed}
+  .icon-btn{border:0;background:var(--fill);color:var(--accent);width:44px;height:44px;border-radius:50%;cursor:pointer;display:grid;place-items:center;flex:none}
+  .icon-btn.plain{background:none;color:var(--secondary)}
+  .icon-btn:active{opacity:.6}
+
+  /* ---- hero de préstamo ---- */
+  .hero{padding:18px 16px 16px}
+  .hero .l{font-size:.9375rem;color:var(--secondary);display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .hero .amount{font-family:var(--rounded);font-variant-numeric:tabular-nums;font-size:2.5rem;font-weight:700;letter-spacing:-.01em;line-height:1.1;margin-top:4px;overflow-wrap:anywhere}
+  .hero .sub{font-size:.875rem;color:var(--secondary);margin-top:4px}
+  .kv{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--sep)}
+  .kv > div{padding:12px 16px;min-width:0}
+  .kv > div:nth-child(odd){border-right:1px solid var(--sep)}
+  .kv > div:nth-child(n+3){border-top:1px solid var(--sep)}
+  .kv .k{font-size:.8125rem;color:var(--secondary)}
+  .kv .v{font-family:var(--rounded);font-variant-numeric:tabular-nums;font-weight:700;font-size:1.125rem;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .kv .v.danger{color:var(--danger)} .kv .v.ok{color:var(--ok)}
+  .kv .s{font-size:.75rem;color:var(--secondary);margin-top:1px}
+  .hero-acts{display:flex;gap:10px;padding:0 16px 16px}
+  .hero-acts .btn:first-child{flex:1}
+
+  /* ---- línea de tiempo ---- */
+  .tl{list-style:none;margin:0;padding:6px 0}
+  .tl li{display:flex;gap:12px;padding:8px 8px 8px 16px;position:relative;min-height:60px;align-items:flex-start}
+  .tl li::before{content:"";position:absolute;left:31px;top:0;bottom:0;width:2px;background:var(--sep)}
+  .tl li:first-child::before{top:24px} .tl li:last-child::before{bottom:calc(100% - 24px)}
+  .tl li:only-child::before{display:none}
+  .tl .ic{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;flex:none;position:relative;z-index:1;background:var(--cell-2);color:var(--secondary);border:2px solid var(--cell)}
+  .tl .ic svg{width:16px;height:16px}
+  .tl .ic.ok{background:var(--ok);color:#fff} .tl .ic.warn{background:var(--warn);color:#fff}
+  .tl .ic.danger{background:var(--danger);color:#fff} .tl .ic.accent{background:var(--accent);color:var(--on-accent)}
+  @media (prefers-color-scheme:dark){ .tl .ic.ok,.tl .ic.warn,.tl .ic.danger{color:#000} }
+  .tl .ic.future{background:var(--cell);border:2px dashed var(--secondary)}
+  .tl .body{flex:1;min-width:0;padding-top:5px}
+  .tl .t1{font-weight:500;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .tl .t2{font-size:.8125rem;color:var(--secondary);margin-top:2px}
+  .tl .amt{font-family:var(--rounded);font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap;padding-top:5px;text-align:right}
+  .tl .amt.ok{color:var(--ok)}
+  .tl .amt small{display:block;font-family:var(--sans);font-weight:400;color:var(--secondary);font-size:.75rem}
+  .tl li.future .t1{color:var(--secondary)}
+  .tl li.mov{padding:0}
+  .tl-row{display:flex;gap:12px;align-items:flex-start;width:100%;padding:8px 16px;min-height:60px;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;border-radius:0}
+  .tl-row:active{background:var(--fill)}
+  body.detalle header.nav h1{font-size:1.625rem}
+
+  /* ---- formularios ---- */
+  .frow{display:flex;align-items:center;gap:12px;min-height:50px;padding:4px 16px;position:relative}
+  .frow > label{flex:0 1 auto;min-width:0}
+  .frow input:not([type=checkbox]),.frow select{flex:1 1 4em;min-width:0;text-align:right;border:0;background:transparent;font:inherit;color:var(--label);padding:8px 0;min-height:40px;outline:none}
+  .frow select{direction:rtl;-webkit-appearance:none;appearance:none;cursor:pointer;color:var(--accent)}
+  .frow select option{direction:ltr}
+  .frow input::placeholder{color:var(--secondary);opacity:.8}
+  .frow input[type=date]{-webkit-appearance:none;appearance:none;display:flex;justify-content:flex-end}
+  .frow input::-webkit-date-and-time-value{text-align:right}
+  .frow:focus-within{background:var(--accent-tint)}
+  .frow .unit{color:var(--secondary)}
+  .frow input[type=checkbox]{margin-left:auto;width:24px;height:24px;flex:none;accent-color:var(--accent);cursor:pointer}
+  .frow > label[for=c-princ]{flex:1}
+  .frow.stack{flex-direction:column;align-items:stretch;padding:10px 16px}
+  .frow.stack label{font-size:.8125rem;color:var(--secondary);margin-bottom:6px}
+  .frow.invalid{background:var(--danger-tint)}
+  .frow.invalid > label{color:var(--danger)}
+  .ferr{color:var(--danger);font-size:.8125rem;margin:6px 4px 0;line-height:1.35}
+  .big-input{display:flex;align-items:baseline;justify-content:center;gap:4px;padding:18px 16px 6px}
+  .big-input span{font-family:var(--rounded);font-size:2rem;font-weight:700;color:var(--secondary)}
+  .big-input input{field-sizing:content;min-width:2ch !important;max-width:100%;font-family:var(--rounded);font-variant-numeric:tabular-nums;font-size:2.5rem;font-weight:700;border:0;background:none;color:var(--label);text-align:center;width:100%;min-width:0;outline:none;padding:0}
+  .big-input input::placeholder{color:var(--secondary);opacity:.5}
+  .big-input:focus-within{background:none}
+  .quick{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:6px 16px 16px}
+  .qchip{border:0;background:var(--fill);color:var(--accent);border-radius:999px;padding:8px 14px;min-height:44px;font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}
+  .qchip:active{opacity:.6}
+  textarea{width:100%;min-height:96px;font:inherit;font-size:.9375rem;color:var(--label);background:var(--cell-2);border:0;border-radius:10px;padding:10px 12px;resize:vertical;outline:none}
+  textarea:focus{box-shadow:0 0 0 2px var(--accent)}
+  details.adv{margin-top:12px}
+  details.adv summary{cursor:pointer;color:var(--accent);min-height:44px;display:flex;align-items:center;list-style:none;padding:0 4px;font-size:.9375rem}
+  details.adv summary::-webkit-details-marker{display:none}
+  details.adv summary::after{content:"›";margin-left:6px;transition:transform .15s;font-size:1.2rem}
+  details.adv[open] summary::after{transform:rotate(90deg)}
+
+  .seg{display:flex;background:var(--fill);border-radius:10px;padding:2px;gap:2px}
+  .seg button{flex:1;border:0;background:none;font:inherit;font-size:.9375rem;font-weight:500;color:var(--label);border-radius:8px;min-height:44px;cursor:pointer}
+  .seg button[aria-checked=true]{background:var(--cell);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+  @media (prefers-color-scheme:dark){ .seg button[aria-checked=true]{background:var(--fill-2)} }
+  .preview{margin-top:12px;border-radius:12px;padding:12px 14px;background:var(--accent-tint);font-size:.9375rem;line-height:1.45}
+  /* ---- caja ---- */
+  .pchips{display:flex;flex-wrap:wrap;gap:8px;padding:2px 2px 4px;margin:12px -2px 0}
+  .pchips::-webkit-scrollbar{display:none}
+  .pchips .qchip{flex:none;white-space:nowrap}
+  .pchips .qchip[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+  .item .amt.neg,.v.neg{color:var(--danger)} .item .amt.pos{color:var(--ok)}
+  .av.cuenta{border-radius:12px}
+  .stats.compact .stat:not(.wide) .v{font-size:1.125rem}
+  .nw{white-space:nowrap}
+  #view-title:focus{outline:none}  /* encabezado con tabindex=-1: recibe el foco al navegar, no es interactivo */
+  .item.fcuenta .t1{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:nowrap}
+  .item.fcuenta .nm{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .item.fcuenta .t1 .amt{flex:none;font-size:1.0625rem}
+  .item.fcuenta .t2{display:block;font-size:.8125rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .av.cuenta{position:relative}
+  .av .star{position:absolute;right:-3px;bottom:-3px;width:18px;height:18px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font-size:11px;line-height:1;box-shadow:0 0 0 2px var(--cell)}
+  .kv .v.zero{color:var(--secondary)}
+  .av svg{width:22px;height:22px}
+  .op-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+  .op-row .btn{padding:10px 6px;font-size:.875rem;min-height:48px;flex-direction:column;gap:2px}
+  .op-row .btn svg{width:20px;height:20px}
+  .preview.ok{background:var(--ok-tint)} .preview.danger{background:var(--danger-tint);color:var(--label)}
+  .exceso{display:block;margin-top:10px;padding-top:10px;border-top:1px solid var(--sep)}
+  .exceso .opt{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
+  .exceso .opt input{width:20px;height:20px;flex:none;accent-color:var(--accent)}
+  .preview b{font-family:var(--rounded);font-variant-numeric:tabular-nums}
+  .preview .strike{text-decoration:line-through;color:var(--secondary)}
+  .vars{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .vars .qchip{font-family:var(--mono);font-size:.8125rem;min-height:44px;padding:6px 12px}
+  .link-inline{display:inline-flex;align-items:center;min-height:44px;color:var(--accent)}
+
+  /* ---- avisos ---- */
+  .banner{border-radius:14px;padding:14px 16px;margin-top:12px;font-size:.9375rem;line-height:1.45;background:var(--warn-tint);display:flex;gap:10px;align-items:flex-start}
+  .banner.danger{background:var(--danger-tint)}
+  .banner.info{background:var(--accent-tint)}
+  .banner svg{width:20px;height:20px;margin-top:1px;color:var(--warn)}
+  .banner.danger svg{color:var(--danger)} .banner.info svg{color:var(--accent)}
+  .banner pre{margin:8px 0 0;font-family:var(--mono);font-size:.75rem;white-space:pre-wrap;background:var(--cell);padding:8px;border-radius:8px}
+  code{font-family:var(--mono);font-size:.8125rem}
+
+  /* ---- estados vacíos ---- */
+  .empty-state{text-align:center;padding:36px 20px 28px}
+  .empty-state .eic{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;margin:0 auto 12px;background:var(--accent-tint);color:var(--accent)}
+  .empty-state .eic.ok{background:var(--ok-tint);color:var(--ok)}
+  .empty-state .eic svg{width:32px;height:32px}
+  .empty-state h3{margin:0 0 6px;font-size:1.125rem}
+  .empty-state p{margin:0 auto;color:var(--secondary);font-size:.9375rem;max-width:32ch;line-height:1.4}
+  .empty-state .btn{margin-top:16px}
+  .empty-row{color:var(--secondary);padding:14px 16px;min-height:50px;font-size:.9375rem}
+
+  /* ---- esqueleto ---- */
+  .sk{background:var(--fill);border-radius:8px;position:relative;overflow:hidden}
+  .sk::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);animation:shimmer 1.3s infinite}
+  @media (prefers-color-scheme:dark){ .sk::after{background:linear-gradient(90deg,transparent,rgba(255,255,255,.06),transparent)} }
+  @keyframes shimmer{to{transform:translateX(100%)}}
+
+  /* ---- barra de pestañas ---- */
+  nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;padding:0 16px calc(8px + env(safe-area-inset-bottom));pointer-events:none}
+  nav.tabs .bar{pointer-events:auto;max-width:420px;margin:0 auto;display:flex;gap:2px;padding:4px;border-radius:30px;
+    background:var(--bar);-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);
+    border:1px solid var(--bar-line);box-shadow:0 8px 30px rgba(0,0,0,.12)}
+  nav.tabs a{flex:1;color:var(--label);text-decoration:none;padding:6px 2px;border-radius:24px;font-size:.6875rem;font-weight:500;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px;justify-content:center;position:relative}
+  nav.tabs a svg{width:24px;height:24px}
+  nav.tabs a[aria-current=page]{color:var(--accent);background:var(--fill)}
+  .badge{position:absolute;top:2px;left:calc(50% + 6px);min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--danger);color:#fff;font-size:.6875rem;font-weight:700;display:grid;place-items:center;font-variant-numeric:tabular-nums;border:2px solid var(--cell)}
+  @media (prefers-color-scheme:dark){ .badge{color:#000} }
+  @media (prefers-reduced-transparency:reduce){ nav.tabs .bar{background:var(--cell);-webkit-backdrop-filter:none;backdrop-filter:none} }
+  @media (prefers-contrast:more){ nav.tabs .bar{-webkit-backdrop-filter:none;backdrop-filter:none;border-color:var(--sep)} }
+
+  /* ---- hojas inferiores ---- */
+  .modal{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center;animation:mfade .2s ease}
+  .sheet{background:var(--bg);width:100%;max-width:640px;max-height:92vh;max-height:92dvh;overflow:auto;overscroll-behavior:contain;border-radius:16px 16px 0 0;padding:6px 16px calc(20px + env(safe-area-inset-bottom));animation:up .25s cubic-bezier(.2,.8,.2,1)}
+  .sheet.action{background:transparent;padding:0 8px calc(8px + env(safe-area-inset-bottom));max-width:480px}
+  .grabber{width:36px;height:5px;border-radius:3px;background:var(--fill-2);margin:2px auto 4px}
+  .sheet-bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;min-height:48px;position:sticky;top:-6px;background:var(--bg);z-index:2;margin:0 -16px;padding:0 10px}
+  .sheet-bar h3{margin:0;font-size:1.0625rem;font-weight:600;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sheet-bar .r{justify-self:end}
+  .sheet .card{box-shadow:none}
+  .acts-card{background:var(--cell);border-radius:14px;overflow:hidden}
+  .acts-card .ttl{padding:12px 16px;text-align:center;font-size:.8125rem;color:var(--secondary);border-bottom:1px solid var(--sep)}
+  .acts-card button{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;border:0;background:none;font:inherit;font-size:1.0625rem;color:var(--accent);cursor:pointer}
+  .acts-card button + button{border-top:1px solid var(--sep)}
+  .acts-card button.danger{color:var(--danger)}
+  .acts-card button svg{width:20px;height:20px}
+  .acts-cancel{margin-top:8px}
+  .acts-cancel button{font-weight:600}
+  .confirm-body{padding:20px 16px 8px;text-align:center}
+  .confirm-body h3{margin:0 0 6px;font-size:1.0625rem}
+  .confirm-body p{margin:0;color:var(--secondary);font-size:.9375rem;line-height:1.4}
+  @keyframes up{from{transform:translateY(100%)}to{transform:none}}
+  @keyframes mfade{from{background:rgba(0,0,0,0)}}
+
+  /* ---- toast ---- */
+  .toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translate(-50%,12px);background:var(--label);color:var(--cell);padding:6px 6px 6px 18px;min-height:48px;border-radius:14px;font-size:.9375rem;font-weight:500;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s,transform .2s,visibility 0s .2s;z-index:80;width:max-content;max-width:min(calc(100vw - 32px),440px);display:flex;align-items:center;gap:8px;box-shadow:0 8px 30px rgba(0,0,0,.18)}
+  .toast.show{opacity:1;visibility:visible;transform:translate(-50%,0);pointer-events:auto;transition:opacity .2s,transform .2s,visibility 0s}
+  .toast .msg{padding:8px 0;flex:1}
+  .toast:not(:has(button)){padding-right:18px}
+  .toast button{border:0;background:none;color:var(--accent-on-dark,#7FB2FF);font:inherit;font-weight:700;min-height:44px;padding:0 12px;border-radius:10px;cursor:pointer}
+  @media (prefers-color-scheme:dark){ .toast button{color:#1F5FBF} }
+
+  @media (prefers-reduced-motion:reduce){
+    #view,.modal,.sheet{animation:none}
+    .toast{transition:none}
+    .sk::after{animation:none}
+    details.adv summary::after{transition:none}
+  }
+  @media (min-width:700px){
+    body{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
+    .sheet{border-radius:16px;margin-bottom:24px}
+    .modal{align-items:center}
+  }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <div class="nav-top" id="nav-top"></div>
+    <h1 id="view-title" tabindex="-1">Por cobrar</h1>
+    <div class="sub-title" id="sub-title"><span id="conn-dot" class="dot wait" aria-hidden="true"></span><span id="conn-txt" role="status">Conectando…</span></div>
+  </div>
+</header>
+
+<main class="wrap" id="main">
+  <div id="banners"></div>
+  <div id="view" aria-live="off"></div>
+</main>
+
+<nav class="tabs" aria-label="Secciones">
+  <div class="bar">
+    <a href="#/" data-tab="cobrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>Por cobrar<span class="badge" id="tab-badge" hidden></span></a>
+    <a href="#/deudores" data-tab="deudores"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Deudores</a>
+    <a href="#/caja" data-tab="caja"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3v4a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V5"/><path d="M18 12h.01"/></svg>Caja</a>
+    <a href="#/ajustes" data-tab="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Ajustes</a>
+  </div>
+</nav>
+
+<div id="sheet-root"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"><span class="msg"></span></div>
+
+<script type="module">
+import { money, fmtFecha, fmtFechaCorta, fmtMes, hoyISO, parseMoney, fmtTasa, escapeHtml as esc } from "./js/formato.js";
+import { HOY_DEMO } from "./js/demo.js";
+import * as M from "./js/motor.js";
+import * as D from "./js/datos.js";
+import { agruparCobros, mensajeCobro, enlaceWhatsApp, varsCobro } from "./js/recordatorios.js";
+import { imagenEstadoCuenta, imagenRecibo, compartirImagen, textoEstadoCuenta, imagenBalance, textoBalance } from "./js/compartir.js";
+import * as K from "./js/caja.js";
+
+/* ============================================================
+   ESTADO
+   ============================================================ */
+const params = new URLSearchParams(location.search);
+const DEMO = params.has("demo");
+const HOY = DEMO ? HOY_DEMO : hoyISO();
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
+let datos = null;            // Datos de datos.js (null mientras carga)
+let online = null;           // null = conectando
+let errorDb = null;          // {code, message, tipo}
+let cache = null;            // cálculos derivados por render
+
+const CONFIG_DEF = { titulo: "Créditos", prestamista: "", diasAviso: 3,
+  plantillaCobro: "Hola {nombre}, te recuerdo el pago de intereses de {periodo}: {valor}. Total pendiente: {pendiente}." };
+const cfg = () => ({ ...CONFIG_DEF, ...(datos?.config || {}) });
+
+/* ============================================================
+   ICONOS
+   ============================================================ */
+const svg = (p, sw = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const I = {
+  back: svg('<path d="M15 18l-6-6 6-6"/>', 2.5),
+  chev: svg('<path d="M9 18l6-6-6-6"/>', 2.5),
+  plus: svg('<path d="M12 5v14M5 12h14"/>', 2.5),
+  more: svg('<circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/>'),
+  check: svg('<path d="M20 6 9 17l-5-5"/>', 3),
+  half: svg('<path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/><circle cx="12" cy="12" r="9"/>'),
+  alert: svg('<path d="M12 8v5M12 16.5v.01"/>', 3),
+  clock: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+  down: svg('<path d="M12 5v14M19 12l-7 7-7-7"/>', 2.5),
+  coin: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5c0-1.5 5-1.5 5 .3s-5 1.6-5 3.7 5 2 5 .3"/>'),
+  share: svg('<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/>'),
+  wa: svg('<path d="M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9L3 21"/><path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1"/>'),
+  edit: svg('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
+  trash: svg('<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>'),
+  archive: svg('<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>'),
+  receipt: svg('<path d="M4 2v20l3-2 3 2 3-2 3 2 3-2 1 1V2l-1 1-3-2-3 2-3-2-3 2-3-2z"/><path d="M8 8h8M8 12h8M8 16h5"/>'),
+  user: svg('<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>'),
+  party: svg('<path d="M20 6 9 17l-5-5"/>', 2.5),
+  warn: svg('<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/>'),
+  info: svg('<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'),
+  wifi: svg('<path d="M1 1l22 22M16.72 11.06A10.94 10.94 0 0 1 19 12.55M5 12.55a10.94 10.94 0 0 1 5.17-2.39M10.71 5.05A16 16 0 0 1 22.58 9M1.42 9a15.91 15.91 0 0 1 4.7-2.88M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/>'),
+  bank: svg('<path d="M3 21h18M4 10h16M5 10v8M9.5 10v8M14.5 10v8M19 10v8M12 3l9 5H3z"/>'),
+  cash: svg('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v.01M18 14v.01"/>'),
+  swap: svg('<path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>'),
+  up: svg('<path d="M12 19V5M5 12l7-7 7 7"/>', 2.5),
+  minus: svg('<path d="M5 12h14"/>', 2.5),
+  copy: svg('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'),
+};
+
+/* ============================================================
+   CÁLCULOS DERIVADOS
+   ============================================================ */
+const ESTADO_UI = {
+  "en-mora":     { txt: "En mora",      cls: "danger", rank: 5 },
+  "vence-hoy":   { txt: "Vence hoy",    cls: "warn",   rank: 4 },
+  "vence-pronto":{ txt: "Vence pronto", cls: "warn",   rank: 3 },
+  "al-dia":      { txt: "Al día",       cls: "ok",     rank: 2 },
+  "pagado":      { txt: "Pagado",       cls: "neutral",rank: 1 },
+};
+const chip = (estado, extra = "") => { const e = ESTADO_UI[estado] || ESTADO_UI["al-dia"]; return `<span class="chip ${e.cls}">${e.txt}${extra}</span>`; };
+
+function calcular() {
+  if (cache) return cache;
+  const movsPorPrestamo = {};
+  for (const m of Object.values(datos.movimientos || {})) (movsPorPrestamo[m.prestamoId] ||= []).push(m);
+  for (const k in movsPorPrestamo) movsPorPrestamo[k].sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.createdAt || 0) - (b.createdAt || 0));
+  const estados = {};
+  const errores = {};
+  for (const p of Object.values(datos.prestamos || {})) {
+    try { estados[p.id] = M.estadoPrestamo(p, movsPorPrestamo[p.id] || [], HOY, { diasAviso: cfg().diasAviso }); }
+    catch (e) { errores[p.id] = e; console.error("estadoPrestamo", p.id, e); }
+  }
+  let grupos = null;
+  try { grupos = agruparCobros(datos, HOY); } catch (e) { console.error("agruparCobros", e); }
+  cache = { movsPorPrestamo, estados, errores, grupos };
+  return cache;
+}
+const movsDe = id => calcular().movsPorPrestamo[id] || [];
+const estadoDe = id => calcular().estados[id];
+const deudorDe = p => datos.deudores?.[p?.deudorId];
+const prestamosDe = deudorId => Object.values(datos.prestamos || {}).filter(p => p.deudorId === deudorId)
+  .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+const nombrePrestamo = p => p.nombre?.trim() || `Préstamo de ${money(p.capitalInicial).replace(" ", " ")}`;
+const inactivo = (p, e) => p.cerrado || e?.estado === "pagado";
+const iniciales = n => (n || "?").trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase();
+const peorEstado = deudorId => {
+  let best = null;
+  for (const p of prestamosDe(deudorId)) { if (p.cerrado) continue; const e = estadoDe(p.id); if (!e) continue;
+    if (!best || ESTADO_UI[e.estado].rank > ESTADO_UI[best].rank) best = e.estado; }
+  return best;
+};
+const plural = (n, s, p = s + "s") => `${n} ${n === 1 ? s : p}`;
+const enDias = n => n === 0 ? "hoy" : n === 1 ? "mañana" : `en ${n} días`;
+
+/* ============================================================
+   RUTAS
+   ============================================================ */
+function ruta() {
+  const h = location.hash.replace(/^#\/?/, "");
+  const [a, b] = h.split("/");
+  if (a === "deudores") return { vista: "deudores", tab: "deudores" };
+  if (a === "ajustes") return { vista: "ajustes", tab: "ajustes" };
+  if (a === "caja") return { vista: "caja", tab: "caja" };
+  if (a === "cuenta" && b) return { vista: "cuenta", id: decodeURIComponent(b), tab: "caja" };
+  if (a === "deudor" && b) return { vista: "deudor", id: decodeURIComponent(b), tab: "deudores" };
+  if (a === "prestamo" && b) return { vista: "prestamo", id: decodeURIComponent(b), tab: "deudores" };
+  return { vista: "cobrar", tab: "cobrar" };
+}
+let navInterna = 0;
+window.addEventListener("hashchange", () => { navInterna++; closeAllSheets(); render(true); });
+function volver(fallback) { if (navInterna > 0 && history.length > 1) history.back(); else location.hash = fallback; }
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+let ultimaVista = "";
+function render(cambioRuta = false) {
+  cache = null;
+  const r = ruta();
+  $$("nav.tabs a").forEach(a => { if (a.dataset.tab === r.tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  renderBanners();
+  renderConn();
+  const v = $("#view");
+  const key = r.vista + ":" + (r.id || "");
+  let html = "", titulo = "", top = "";
+  if (!datos) { [titulo, html] = [ { cobrar: "Por cobrar", deudores: "Deudores", caja: "Caja", ajustes: "Ajustes" }[r.vista] || "", skeleton() ]; }
+  else if (r.vista === "cobrar") ({ titulo, html, top } = vistaCobrar());
+  else if (r.vista === "deudores") ({ titulo, html, top } = vistaDeudores());
+  else if (r.vista === "ajustes") ({ titulo, html, top } = vistaAjustes());
+  else if (r.vista === "deudor") ({ titulo, html, top } = vistaDeudor(r.id));
+  else if (r.vista === "prestamo") ({ titulo, html, top } = vistaPrestamo(r.id));
+  else if (r.vista === "caja") ({ titulo, html, top } = vistaCaja());
+  else if (r.vista === "cuenta") ({ titulo, html, top } = vistaCuenta(r.id));
+  // Conserva lo que el usuario está escribiendo en Ajustes
+  const keepForm = key === ultimaVista && r.vista === "ajustes" && $("#cfg-form");
+  if (!keepForm) {
+    $("#nav-top").innerHTML = top || "";
+    $("#view-title").textContent = titulo;
+    if (key !== ultimaVista) { v.style.animation = "none"; v.offsetHeight; v.style.animation = ""; }
+    const sy = scrollY;
+    v.innerHTML = html;
+    if (cambioRuta && key !== ultimaVista) scrollTo(0, 0); else scrollTo(0, sy);
+  }
+  if (cambioRuta && key !== ultimaVista) $("#view-title").focus?.({ preventScroll: true });
+  document.body.classList.toggle("detalle", r.vista === "deudor" || r.vista === "prestamo" || r.vista === "cuenta");
+  ultimaVista = key;
+  actualizarContador();
+}
+
+function actualizarContador() {
+  const n = datos ? (calcular().grupos?.contador || 0) : 0;
+  const b = $("#tab-badge");
+  b.hidden = !n; b.textContent = n > 99 ? "99+" : n;
+  b.setAttribute("aria-label", `${n} cobros pendientes`);
+  document.title = (n ? `(${n}) ` : "") + (cfg().titulo || "Créditos") + (DEMO ? " · demo" : "");
+}
+
+function renderConn() {
+  const dot = $("#conn-dot"), t = $("#conn-txt");
+  const extra = DEMO ? " · Modo demo" : "";
+  if (errorDb) { dot.className = "dot off"; t.textContent = "Error de conexión" + extra; }
+  else if (online === null) { dot.className = "dot wait"; t.textContent = "Conectando…" + extra; }
+  else if (!online) { dot.className = "dot off"; t.textContent = "Sin conexión · se sincronizará" + extra; }
+  else { dot.className = "dot"; t.textContent = (DEMO ? "Datos de ejemplo, no se guardan" : `Sincronizado · ${fmtFechaCorta(HOY)}`); }
+}
+
+function renderBanners() {
+  let h = "";
+  if (errorDb) {
+    if (errorDb.tipo === "reglas") h += `<div class="banner danger" role="alert">${I.warn}<div><b>Firebase rechazó la lectura (${esc(errorDb.code || errorDb.message)}).</b><br>
+      Agrega la regla para <code>creditos</code> en Realtime Database (ver README):
+      <pre>"creditos": { ".read": "auth != null", ".write": "auth != null" }</pre></div></div>`;
+    else h += `<div class="banner danger" role="alert">${I.warn}<div><b>No se pudo conectar a Firebase.</b><br>${esc(errorDb.message)}. Revisa la conexión y que el inicio de sesión anónimo esté activado.</div></div>`;
+  } else if (online === false && datos) {
+    h += `<div class="banner">${I.wifi}<div><b>Sin conexión.</b> Puedes seguir registrando; los cambios se subirán al volver la red.</div></div>`;
+  }
+  const errs = datos ? Object.keys(calcular().errores) : [];
+  if (errs.length) h += `<div class="banner danger" role="alert">${I.warn}<div>No se pudo calcular ${plural(errs.length, "préstamo")}. Revisa sus datos.</div></div>`;
+  $("#banners").innerHTML = h;
+}
+
+function skeleton() {
+  const row = `<div class="item"><div class="sk" style="width:40px;height:40px;border-radius:50%"></div><div class="main"><div class="sk" style="height:14px;width:55%"></div><div class="sk" style="height:12px;width:35%;margin-top:8px"></div></div><div class="sk" style="height:16px;width:70px"></div></div>`;
+  return `<div aria-busy="true" aria-label="Cargando"><div class="stats"><div class="stat wide"><div class="sk" style="height:12px;width:40%"></div><div class="sk" style="height:30px;width:60%;margin-top:10px"></div></div>
+    <div class="stat"><div class="sk" style="height:12px;width:60%"></div><div class="sk" style="height:22px;width:80%;margin-top:10px"></div></div>
+    <div class="stat"><div class="sk" style="height:12px;width:60%"></div><div class="sk" style="height:22px;width:80%;margin-top:10px"></div></div></div>
+    <h2 class="grp-h"><span class="sk" style="height:12px;width:90px;display:block"></span></h2><div class="card">${row}${row}${row}</div></div>`;
+}
+
+/* ---------- POR COBRAR ---------- */
+function vistaCobrar() {
+  const c = cfg();
+  const g = calcular().grupos;
+  const titulo = "Por cobrar";
+  const top = `<span></span><div class="nav-actions"><button class="icon-btn" data-act="new-prestamo" aria-label="Nuevo préstamo" title="Nuevo préstamo">${I.plus}</button></div>`;
+  if (!Object.keys(datos.deudores || {}).length) {
+    return { titulo, top: "", html: `<div class="card" style="margin-top:12px"><div class="empty-state"><div class="eic">${I.coin}</div>
+      <h3>Empieza registrando a quién le prestas</h3><p>Agrega un deudor y luego su préstamo: capital, tasa mensual y fecha. La app calcula los intereses de cada mes.</p>
+      <button class="btn" data-act="new-deudor">${I.plus}Agregar deudor</button></div></div>` };
+  }
+  if (!g) return { titulo, top, html: `<div class="banner danger">${I.warn}<div>No se pudieron calcular los cobros.</div></div>` };
+  const t = g.totales;
+  let h = `<div class="stats">
+    <div class="stat wide"><div class="l">Capital prestado</div><div class="v num">${money(t.capital)}</div><div class="s">Interés este mes: <b class="num">${money(t.interesMes)}</b></div></div>
+    <div class="stat ${t.vencido > 0 ? "danger" : ""}"><div class="l">Interés vencido</div><div class="v num">${money(t.vencido)}</div></div>
+    <div class="stat"><div class="l">Cobros pendientes</div><div class="v num">${g.contador}</div></div>
+  </div>`;
+  const fila = (cb, tipo) => {
+    const d = datos.deudores[cb.deudorId];
+    const p = datos.prestamos[cb.prestamoId];
+    let t2, cls, ch;
+    if (tipo === "vencido") { t2 = `${plural(cb.diasAtraso, "día")} de atraso · desde ${fmtFechaCorta(cb.fecha)}`; cls = "danger"; ch = chip("en-mora"); }
+    else if (tipo === "hoy") { t2 = `Cobro de ${fmtFechaCorta(cb.fecha)}`; cls = "warn"; ch = chip("vence-hoy"); }
+    else { t2 = `Vence ${enDias(cb.diasParaVencer)} · ${fmtFechaCorta(cb.fecha)}`; cls = "accent"; ch = ""; }
+    return `<div class="cobro">
+      <a class="item has-av" href="#/prestamo/${encodeURIComponent(cb.prestamoId)}">
+        <span class="av ${cls === "accent" ? "" : cls}" aria-hidden="true">${esc(iniciales(d?.nombre))}</span>
+        <span class="main"><span class="t1">${esc(cb.nombre)} ${ch}</span><span class="t2">${t2}</span></span>
+        <span class="amt num">${money(cb.valor)}</span>
+      </a>
+      <div class="acts">
+        <button class="btn sm" data-act="pago" data-id="${esc(cb.prestamoId)}">${I.coin}Registrar pago</button>
+        <button class="btn sm ok" data-act="wa" data-id="${esc(cb.prestamoId)}" data-tipo="${tipo}" aria-label="Enviar recordatorio por WhatsApp a ${esc(d?.nombre)}">${I.wa}WhatsApp</button>
+      </div></div>`;
+  };
+  const sumar = l => l.reduce((s, x) => s + (x.valor || 0), 0);
+  if (g.vencido.length) h += `<h2 class="grp-h danger"><span>Vencido</span><span class="num">${money(sumar(g.vencido))}</span></h2><div class="card">${g.vencido.map(x => fila(x, "vencido")).join("")}</div>`;
+  if (g.hoy.length) h += `<h2 class="grp-h warn"><span>Hoy</span><span class="num">${money(sumar(g.hoy))}</span></h2><div class="card">${g.hoy.map(x => fila(x, "hoy")).join("")}</div>`;
+  if (g.proximos.length) h += `<h2 class="grp-h"><span>Próximos ${c.diasAviso} días</span><span class="num">${money(sumar(g.proximos))}</span></h2><div class="card">${g.proximos.map(x => fila(x, "proximo")).join("")}</div>`;
+  if (!g.vencido.length && !g.hoy.length && !g.proximos.length) {
+    const s = g.siguiente;
+    h += `<div class="card" style="margin-top:16px"><div class="empty-state"><div class="eic ok">${I.party}</div><h3>Todo al día</h3>
+      <p>${s ? `El siguiente cobro es de <b>${esc(s.nombre)}</b> el ${fmtFechaCorta(s.fecha)}.` : "No hay préstamos activos."}</p>
+      ${s ? "" : `<button class="btn" data-act="new-prestamo">${I.plus}Nuevo préstamo</button>`}</div></div>`;
+  } else if (g.siguiente && !g.proximos.length) {
+    h += `<p class="grp-f">Después: ${esc(g.siguiente.nombre)} el ${fmtFechaCorta(g.siguiente.fecha)}.</p>`;
+  }
+  return { titulo, top, html: h };
+}
+
+/* ---------- DEUDORES ---------- */
+function vistaDeudores() {
+  const ds = Object.values(datos.deudores || {}).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  const top = `<span></span><div class="nav-actions"><button class="icon-btn" data-act="new-deudor" aria-label="Nuevo deudor" title="Nuevo deudor">${I.plus}</button></div>`;
+  if (!ds.length) return { titulo: "Deudores", top, html: `<div class="card" style="margin-top:12px"><div class="empty-state"><div class="eic">${I.user}</div><h3>Sin deudores</h3><p>Agrega a las personas a las que les prestas dinero.</p><button class="btn" data-act="new-deudor">${I.plus}Agregar deudor</button></div></div>` };
+  let totalCap = 0;
+  const filas = ds.map(d => {
+    const ps = prestamosDe(d.id);
+    const activos = ps.filter(p => !inactivo(p, estadoDe(p.id)));
+    const cap = activos.reduce((s, p) => s + (estadoDe(p.id)?.capitalPendiente || 0), 0);
+    const venc = activos.reduce((s, p) => s + (estadoDe(p.id)?.interesPendiente || 0), 0);
+    totalCap += cap;
+    const pe = peorEstado(d.id);
+    const cls = pe ? ESTADO_UI[pe].cls : "";
+    const t2 = activos.length ? `${plural(activos.length, "préstamo activo", "préstamos activos")}${venc ? ` · <span style="color:var(--danger)">${money(venc)} pendiente</span>` : ""}` : (ps.length ? "Sin préstamos activos" : "Sin préstamos");
+    return `<a class="item has-av" href="#/deudor/${encodeURIComponent(d.id)}">
+      <span class="av ${cls === "neutral" ? "" : cls}" aria-hidden="true">${esc(iniciales(d.nombre))}</span>
+      <span class="main"><span class="t1">${esc(d.nombre)} ${pe && pe !== "al-dia" ? chip(pe) : ""}</span><span class="t2">${t2}</span></span>
+      <span class="amt num">${money(cap)}<small>capital</small></span>${I.chev.replace("<svg", '<svg class="chev"')}</a>`;
+  }).join("");
+  return { titulo: "Deudores", top, html: `<h2 class="grp-h"><span>${plural(ds.length, "deudor", "deudores")}</span><span class="num">${money(totalCap)}</span></h2><div class="card">${filas}</div>
+    <button class="btn ghost block" data-act="new-deudor">${I.plus}Nuevo deudor</button>` };
+}
+
+/* ---------- DETALLE DE DEUDOR ---------- */
+function vistaDeudor(id) {
+  const d = datos.deudores?.[id];
+  const top = `<button class="back" data-act="back" data-fb="#/deudores">${I.back}Deudores</button>`;
+  if (!d) return noEncontrado("Este deudor ya no existe.", "#/deudores", top);
+  const ps = prestamosDe(id);
+  const activos = ps.filter(p => !inactivo(p, estadoDe(p.id)));
+  const otros = ps.filter(p => inactivo(p, estadoDe(p.id)));
+  const cap = activos.reduce((s, p) => s + (estadoDe(p.id)?.capitalPendiente || 0), 0);
+  const pend = activos.reduce((s, p) => s + (estadoDe(p.id)?.interesPendiente || 0), 0);
+  const cuota = activos.reduce((s, p) => s + (estadoDe(p.id)?.cuotaActual || 0), 0);
+  const topR = `${top}<div class="nav-actions"><button class="icon-btn" data-act="deudor-menu" data-id="${esc(id)}" aria-label="Opciones de ${esc(d.nombre)}">${I.more}</button></div>`;
+  const tarjeta = p => {
+    const e = estadoDe(p.id);
+    if (!e) return `<div class="item"><span class="main"><span class="t1">${esc(nombrePrestamo(p))}</span><span class="t2" style="color:var(--danger)">Error al calcular</span></span></div>`;
+    const t2 = e.estado === "pagado" ? `Pagado · ${fmtTasa(p.tasaMensual)} mensual` : p.cerrado ? "Archivado"
+      : `${fmtTasa(p.tasaMensual)} · cuota ${money(e.cuotaActual)}${e.proximoCobro ? ` · ${fmtFechaCorta(e.proximoCobro.fecha)}` : ""}`;
+    return `<a class="item" href="#/prestamo/${encodeURIComponent(p.id)}">
+      <span class="main"><span class="t1">${esc(nombrePrestamo(p))} ${p.cerrado ? '<span class="chip neutral">Archivado</span>' : chip(e.estado)}</span><span class="t2">${t2}</span></span>
+      <span class="amt num">${money(e.capitalPendiente)}${e.interesPendiente ? `<small style="color:var(--danger)">+${money(e.interesPendiente)}</small>` : "<small>capital</small>"}</span>${I.chev.replace("<svg", '<svg class="chev"')}</a>`;
+  };
+  let h = `<div class="stats">
+    <div class="stat wide"><div class="l">Capital pendiente</div><div class="v num">${money(cap)}</div><div class="s">Cuota mensual: <b class="num">${money(cuota)}</b>${d.telefono ? ` · ${esc(d.telefono)}` : ""}</div></div>
+    <div class="stat ${pend ? "danger" : ""}"><div class="l">Interés pendiente</div><div class="v num">${money(pend)}</div></div>
+    <div class="stat"><div class="l">Préstamos activos</div><div class="v num">${activos.length}</div></div></div>
+    <div class="btn-row"><button class="btn ok" data-act="wa-deudor" data-id="${esc(id)}">${I.wa}WhatsApp</button><button class="btn ghost" data-act="new-prestamo" data-deudor="${esc(id)}">${I.plus}Préstamo</button></div>`;
+  h += `<h2 class="grp-h">Préstamos activos</h2>`;
+  h += activos.length ? `<div class="card">${activos.map(tarjeta).join("")}</div>`
+    : `<div class="card"><div class="empty-state"><div class="eic">${I.coin}</div><h3>Sin préstamos activos</h3><p>Registra el dinero que le prestaste a ${esc(d.nombre)}.</p><button class="btn" data-act="new-prestamo" data-deudor="${esc(id)}">${I.plus}Nuevo préstamo</button></div></div>`;
+  if (otros.length) h += `<h2 class="grp-h">Pagados y archivados</h2><div class="card">${otros.map(tarjeta).join("")}</div>`;
+  if (d.notas) h += `<h2 class="grp-h">Notas</h2><div class="card pad" style="white-space:pre-wrap">${esc(d.notas)}</div>`;
+  return { titulo: d.nombre, top: topR, html: h };
+}
+
+/* ---------- DETALLE DE PRÉSTAMO ---------- */
+function vistaPrestamo(id) {
+  const p = datos.prestamos?.[id];
+  const topBack = d => `<button class="back" data-act="back" data-fb="${d ? "#/deudor/" + encodeURIComponent(d.id) : "#/deudores"}">${I.back}${esc(d?.nombre || "Deudores")}</button>`;
+  if (!p) return noEncontrado("Este préstamo ya no existe.", "#/deudores", topBack(null));
+  const d = deudorDe(p);
+  const top = `${topBack(d)}<div class="nav-actions"><button class="icon-btn" data-act="prestamo-menu" data-id="${esc(id)}" aria-label="Opciones del préstamo">${I.more}</button></div>`;
+  const e = estadoDe(id);
+  if (!e) return { titulo: nombrePrestamo(p), top, html: `<div class="banner danger">${I.warn}<div>No se pudo calcular este préstamo: ${esc(calcular().errores[id]?.message || "")}</div></div>` };
+  const movs = movsDe(id);
+  const activo = !inactivo(p, e);
+  let sub = `${fmtTasa(p.tasaMensual)} mensual · desde ${fmtFechaCorta(p.fechaDesembolso)} · prestado ${money(p.capitalInicial)}`;
+  let h = `<div class="card" style="margin-top:12px">
+    <div class="hero"><div class="l"><span>Capital pendiente</span>${p.cerrado ? '<span class="chip neutral">Archivado</span>' : chip(e.estado, e.estado === "en-mora" ? ` · ${plural(e.diasAtraso, "día")}` : "")}</div>
+      <div class="amount num">${money(e.capitalPendiente)}</div><div class="sub">${sub}</div></div>
+    <div class="kv">
+      <div><div class="k">Cuota mensual</div><div class="v num">${money(e.cuotaActual)}</div><div class="s">interés anticipado</div></div>
+      <div><div class="k">Próximo cobro</div><div class="v">${e.proximoCobro ? fmtFechaCorta(e.proximoCobro.fecha) : "—"}</div><div class="s">${e.proximoCobro ? enDias(M.diasEntre(HOY, e.proximoCobro.fecha)) : "sin cobros"}</div></div>
+      <div><div class="k">Interés pendiente</div><div class="v num ${e.interesPendiente ? "danger" : "ok"}">${money(e.interesPendiente)}</div><div class="s">${e.interesHoy ? `${money(e.interesHoy)} vence hoy` : e.interesVencido ? "vencido" : "al día"}</div></div>
+      <div><div class="k">${e.saldoFavor ? "Saldo a favor" : "Total pagado"}</div><div class="v num ${e.saldoFavor ? "ok" : ""}">${money(e.saldoFavor || movs.reduce((s, m) => s + m.valor, 0))}</div><div class="s">${e.saldoFavor ? "para próximos cobros" : `${plural(movs.length, "movimiento")}`}</div></div>
+    </div>
+    <div class="hero-acts">
+      ${activo || e.capitalPendiente > 0 ? `<button class="btn" data-act="pago" data-id="${esc(id)}">${I.coin}Registrar pago</button>` : ""}
+      <button class="icon-btn" data-act="share-estado" data-id="${esc(id)}" aria-label="Compartir estado de cuenta" title="Compartir estado de cuenta">${I.share}</button>
+      <button class="icon-btn" data-act="wa" data-id="${esc(id)}" aria-label="Recordatorio por WhatsApp" title="WhatsApp" style="color:var(--ok)">${I.wa}</button>
+    </div></div>`;
+
+  // Línea de tiempo: periodos + movimientos, del más reciente al más antiguo
+  const ev = [];
+  for (const per of e.periodos) ev.push({ fecha: per.fecha, orden: 0, per });
+  for (const m of movs) ev.push({ fecha: m.fecha, orden: 1, m, c: m.createdAt || 0 });
+  ev.sort((a, b) => b.fecha.localeCompare(a.fecha) || b.orden - a.orden || (b.c || 0) - (a.c || 0));
+  const items = [];
+  if (e.proximoCobro && !p.cerrado) {
+    items.push(`<li class="future"><span class="ic future">${I.clock}</span><span class="body"><span class="t1">Próximo cobro</span><span class="t2">${fmtFecha(e.proximoCobro.fecha)} · ${enDias(M.diasEntre(HOY, e.proximoCobro.fecha))}</span></span><span class="amt num">${money(e.proximoCobro.porPagar)}</span></li>`);
+  }
+  for (const x of ev) {
+    if (x.per) {
+      const per = x.per;
+      const pasado = per.fecha < HOY;
+      let ic, est, cls;
+      if (per.estado === "pagado") { ic = I.check; cls = "ok"; est = "Pagado"; }
+      else if (per.estado === "parcial") { ic = I.half; cls = pasado ? "danger" : "warn"; est = `Parcial · faltan ${money(per.saldo)}${pasado ? " · vencido" : ""}`; }
+      else if (per.estado === "vencido") { ic = I.alert; cls = "danger"; est = `Vencido · ${plural(M.diasEntre(per.fecha, HOY), "día")}`; }
+      else { ic = I.clock; cls = "warn"; est = "Vence hoy"; }
+      items.push(`<li><span class="ic ${cls}">${ic}</span><span class="body"><span class="t1">Cobro de ${fmtMes(per.fecha)}</span>
+        <span class="t2">${fmtFechaCorta(per.fecha)} · ${fmtTasa(p.tasaMensual)} de ${money(per.capitalBase)}</span>
+        <span class="t2" style="color:var(--${cls === "ok" ? "ok" : cls === "danger" ? "danger" : "warn"})">${est}</span></span>
+        <span class="amt num">${money(per.cuota)}</span></li>`);
+    } else {
+      const m = x.m;
+      const cap = m.tipo === "capital";
+      const extra = [m.referencia, m.nota].filter(Boolean).map(esc).join(" · ");
+      items.push(`<li class="mov"><button type="button" class="tl-row" data-act="mov-menu" data-id="${esc(m.id)}" aria-haspopup="dialog" aria-label="${cap ? "Abono a capital" : "Pago de intereses"} de ${money(m.valor)} del ${fmtFecha(m.fecha)}. Opciones">
+        <span class="ic ${cap ? "accent" : "ok"}">${cap ? I.down : I.coin}</span><span class="body"><span class="t1">${cap ? "Abono a capital" : "Pago de intereses"}${m.grupoId ? ' <span class="chip neutral">mixto</span>' : ""}</span>
+        <span class="t2">${fmtFechaCorta(m.fecha)}${m.cuentaId && nombreCuenta(m.cuentaId) ? " · " + esc(nombreCuenta(m.cuentaId)) : ' · <span style="color:var(--warn)">sin cuenta</span>'}${extra ? " · " + extra : ""}</span></span>
+        <span class="amt num ok">${cap ? "−" : "+"}${money(m.valor)}<small>Opciones ›</small></span></button></li>`);
+    }
+  }
+  items.push(`<li><span class="ic">${I.coin}</span><span class="body"><span class="t1">Desembolso</span><span class="t2">${fmtFechaCorta(p.fechaDesembolso)}${p.cuentaId && nombreCuenta(p.cuentaId) ? " · sale de " + esc(nombreCuenta(p.cuentaId)) : ""}</span></span><span class="amt num">${money(p.capitalInicial)}</span></li>`);
+  h += `<h2 class="grp-h"><span>Historial</span></h2><div class="card"><ol class="tl">${items.join("")}</ol></div>`;
+  if (p.notas) h += `<h2 class="grp-h">Notas</h2><div class="card pad" style="white-space:pre-wrap">${esc(p.notas)}</div>`;
+  return { titulo: nombrePrestamo(p), top, html: h };
+}
+
+function noEncontrado(msg, fb, top) {
+  return { titulo: "No encontrado", top, html: `<div class="card" style="margin-top:12px"><div class="empty-state"><div class="eic">${I.info}</div><h3>${esc(msg)}</h3><p>Puede que se haya eliminado.</p><a class="btn" href="${fb}">Volver</a></div></div>` };
+}
+
+/* ---------- CAJA ---------- */
+const LS_PERIODO = "mc-periodo";
+let periodoSel = (() => { try { return JSON.parse(localStorage.getItem(LS_PERIODO)) || { id: "mes" }; } catch { return { id: "mes" }; } })();
+function guardarPeriodo(p) { periodoSel = p; try { localStorage.setItem(LS_PERIODO, JSON.stringify(p)); } catch {} }
+function periodoActual() {
+  let pre = [];
+  try { pre = K.periodosPredefinidos(HOY); } catch (e) { console.error(e); }
+  if (periodoSel.id === "rango") {
+    let desde = periodoSel.desde || null, hasta = periodoSel.hasta || null;
+    // Si "Desde" quedó después de "Hasta", se intercambian (y se guarda así para que los campos lo muestren).
+    if (desde && hasta && desde > hasta) { [desde, hasta] = [hasta, desde]; guardarPeriodo({ id: "rango", desde, hasta }); }
+    let etiqueta = "Rango"; try { etiqueta = K.etiquetaPeriodo(desde, hasta); } catch {}
+    return { id: "rango", desde, hasta, etiqueta, pre };
+  }
+  const p = pre.find(x => x.id === periodoSel.id) || pre[0] || { id: "todo", desde: null, hasta: null, etiqueta: "Todo" };
+  let etiqueta = p.etiqueta; try { etiqueta = K.etiquetaPeriodo(p.desde, p.hasta); } catch {}
+  return { ...p, etiquetaChip: p.etiqueta, etiqueta, pre };
+}
+function balanceActual() {
+  const per = periodoActual();
+  let b = null, error = null;
+  try { b = K.balanceCaja(datos, per.desde, per.hasta); } catch (e) { error = e; console.error("balanceCaja", e); }
+  return { per, b, error };
+}
+const cuentasActivas = () => Object.values(datos.cuentas || {}).filter(c => !c.archivada)
+  .sort((a, b) => (b.principal ? 1 : 0) - (a.principal ? 1 : 0) || a.nombre.localeCompare(b.nombre, "es"));
+const nombreCuenta = id => datos.cuentas?.[id]?.nombre || "";
+const iconoCuenta = c => c?.tipo === "efectivo" ? I.cash : I.bank;
+const signo = v => (v < 0 ? "−" : "+") + money(Math.abs(v));
+const saldoTxt = v => (v < 0 ? "−" : "") + money(Math.abs(v || 0));
+/** <option>s de cuentas activas (+ la seleccionada aunque esté archivada) */
+function opcionesCuentas(sel, { vacio = "Sin asignar", nueva = true, excluir = null } = {}) {
+  const lista = cuentasActivas().filter(c => c.id !== excluir);
+  const actual = sel && datos.cuentas?.[sel];
+  if (actual && actual.archivada && actual.id !== excluir) lista.push(actual);
+  return (vacio != null ? `<option value="" ${!sel ? "selected" : ""}>${esc(vacio)}</option>` : "")
+    + lista.map(c => `<option value="${esc(c.id)}" ${c.id === sel ? "selected" : ""}>${esc(c.nombre)}${c.archivada ? " (archivada)" : ""}</option>`).join("")
+    + (nueva ? `<option value="__nueva">+ Nueva cuenta…</option>` : "");
+}
+/** Select de cuenta con la opción "+ Nueva cuenta…" que abre el formulario y luego la selecciona. */
+function bindSelectCuenta(sel, onChange) {
+  let previo = sel.value;
+  sel.addEventListener("change", () => {
+    if (sel.value !== "__nueva") { previo = sel.value; onChange?.(); return; }
+    sel.value = previo;
+    formCuenta(null, nid => {
+      const c = datos.cuentas?.[nid];
+      const o = new Option(c?.nombre || "Nueva cuenta", nid, true, true);
+      sel.add(o, sel.options.length - 1); sel.value = nid; previo = nid; onChange?.();
+    });
+  });
+}
+function chipsPeriodo(per) {
+  const chips = per.pre.map(p => `<button type="button" class="qchip" data-act="periodo" data-p="${esc(p.id)}" aria-pressed="${per.id === p.id}">${esc(p.etiqueta)}</button>`).join("")
+    + `<button type="button" class="qchip" data-act="periodo" data-p="rango" aria-pressed="${per.id === "rango"}">Rango…</button>`;
+  let h = `<div class="pchips" role="group" aria-label="Periodo">${chips}</div>`;
+  if (per.id === "rango") h += `<div class="card" style="margin-top:8px">
+    <div class="frow"><label for="r-desde">Desde</label><input id="r-desde" type="date" data-rango="desde" value="${esc(per.desde || "")}"></div>
+    <div class="frow"><label for="r-hasta">Hasta</label><input id="r-hasta" type="date" data-rango="hasta" value="${esc(per.hasta || "")}"></div></div>`;
+  return h;
+}
+function vistaCaja() {
+  const titulo = "Caja";
+  const top = `<span></span><div class="nav-actions"><button class="icon-btn" data-act="caja-menu" aria-label="Nueva cuenta u operación" title="Nueva cuenta u operación">${I.plus}</button></div>`;
+  const cuentas = Object.values(datos.cuentas || {});
+  const activas = cuentasActivas();
+  const { per, b, error } = balanceActual();
+  const lblSaldo = per.hasta && per.hasta < HOY ? `Saldo al ${fmtFechaCorta(per.hasta)}` : "Saldo hoy";
+  let h = chipsPeriodo(per);
+  if (error || !b) return { titulo, top, html: h + `<div class="banner danger" style="margin-top:12px">${I.warn}<div>No se pudo calcular el balance${error ? ": " + esc(error.message) : ""}.</div></div>` };
+  const t = b.totales;
+  h += `<div class="stats compact">
+    <div class="stat wide"><div class="l">Recaudado · ${esc(per.etiqueta)}</div><div class="v num">${money(t.recaudado)}</div>
+      <div class="s">Intereses <b class="num">${money(t.interes)}</b> · Capital <b class="num">${money(t.capital)}</b></div></div>
+    <div class="stat"><div class="l">${esc(lblSaldo)}</div><div class="v num ${t.saldo < 0 ? "neg" : ""}">${saldoTxt(t.saldo)}</div><div class="s">en cuentas</div></div>
+    <div class="stat"><div class="l">Salidas del periodo</div><div class="v num">${money((t.desembolsos || 0) + (t.retiros || 0))}</div>
+      <div class="s">${[t.desembolsos ? `Prestado <span class="nw num">${money(t.desembolsos)}</span>` : "", t.retiros ? `Gastos <span class="nw num">${money(t.retiros)}</span>` : ""].filter(Boolean).join(" · ") || "Sin salidas"}</div></div>
+  </div>`;
+  if (!activas.length) {
+    h += `<div class="card" style="margin-top:16px"><div class="empty-state"><div class="eic">${I.bank}</div>
+      <h3>¿Dónde guardas el dinero?</h3><p>${cuentas.length ? "Todas tus cuentas están archivadas. Crea o reactiva una para registrar dónde queda cada pago." : "Crea tus cuentas (banco o efectivo) para saber dónde queda cada pago y ver el saldo de cada una."}</p>
+      <button class="btn" data-act="new-cuenta">${I.plus}Crear cuenta</button></div></div>`;
+  }
+  if (cuentas.length) {
+    if (activas.length) h += `<div class="op-row">
+      <button class="btn ghost" data-act="op" data-tipo="traslado">${I.swap}Traslado</button>
+      <button class="btn ghost" data-act="op" data-tipo="retiro">${I.minus}Retiro</button>
+      <button class="btn ghost" data-act="op" data-tipo="ingreso">${I.plus}Ingreso</button></div>`;
+    const filas = b.cuentas.map(bc => {
+      const c = bc.cuenta;
+      const ent = Object.values(bc.entradas || {}).reduce((s, v) => s + (v || 0), 0);
+      const sal = Object.values(bc.salidas || {}).reduce((s, v) => s + (v || 0), 0);
+      const mov = ent || sal ? [ent ? `Entró ${money(ent)}` : "", sal ? `Salió ${money(sal)}` : ""].filter(Boolean).join(" · ") : "Sin movimientos en el periodo";
+      const estado = c.archivada ? "Archivada · " : "";
+      return `<a class="item has-av fcuenta" href="#/cuenta/${encodeURIComponent(c.id)}" aria-label="${esc(c.nombre)}${c.principal ? ", principal" : ""}${c.archivada ? ", archivada" : ""}: saldo ${saldoTxt(bc.saldoFinal)}. ${esc(mov)}">
+        <span class="av cuenta ${c.tipo === "efectivo" ? "ok" : ""}" aria-hidden="true">${iconoCuenta(c)}${c.principal && !c.archivada ? '<span class="star" title="Principal">★</span>' : ""}</span>
+        <span class="main"><span class="t1"><span class="nm">${esc(c.nombre)}</span><span class="amt num ${bc.saldoFinal < 0 ? "neg" : ""}">${saldoTxt(bc.saldoFinal)}</span></span>
+          <span class="t2">${estado}${mov}</span></span>${I.chev.replace("<svg", '<svg class="chev"')}</a>`;
+    }).join("");
+    h += `<h2 class="grp-h"><span>Cuentas · ${esc(lblSaldo.toLowerCase())}</span><span class="num">${saldoTxt(t.saldo)}</span></h2><div class="card">${filas}</div>`;
+  }
+  const sa = b.sinAsignar;
+  if (sa && sa.n) {
+    h += `<h2 class="grp-h warn"><span>Sin asignar</span><span class="num">${money(sa.interes + sa.capital)}</span></h2>
+      <div class="card"><button type="button" class="item has-av" data-act="sin-asignar">
+        <span class="av warn" aria-hidden="true">${I.alert}</span>
+        <span class="main"><span class="t1">${plural(sa.n, "pago")} sin cuenta</span><span class="t2">${[sa.interes ? `Intereses ${money(sa.interes)}` : "", sa.capital ? `Capital ${money(sa.capital)}` : ""].filter(Boolean).join(" · ")} · toca para asignarlos</span></span>
+        ${I.chev.replace("<svg", '<svg class="chev"')}</button></div>`;
+  }
+  h += `<button class="btn ok block" data-act="share-balance" style="margin-top:16px">${I.share}Compartir balance</button>`;
+  if (cuentas.length) h += `<button class="btn ghost block" data-act="new-cuenta">${I.plus}Nueva cuenta</button>`;
+  return { titulo, top, html: h };
+}
+const FLUJO_UI = {
+  "interes": { icon: "coin", cls: "ok", txt: "Interés" },
+  "capital": { icon: "down", cls: "accent", txt: "Abono a capital" },
+  "desembolso": { icon: "up", cls: "danger", txt: "Desembolso" },
+  "ingreso": { icon: "plus", cls: "ok", txt: "Ingreso" },
+  "retiro": { icon: "minus", cls: "danger", txt: "Retiro" },
+  "traslado-entrada": { icon: "swap", cls: "accent", txt: "Traslado recibido" },
+  "traslado-salida": { icon: "swap", cls: "warn", txt: "Traslado enviado" },
+  "saldo-inicial": { icon: "info", cls: "", txt: "Saldo inicial" },
+};
+function vistaCuenta(id) {
+  const c = datos.cuentas?.[id];
+  const top = `<button class="back" data-act="back" data-fb="#/caja">${I.back}Caja</button>`;
+  if (!c) return noEncontrado("Esta cuenta ya no existe.", "#/caja", top);
+  const topR = `${top}<div class="nav-actions"><button class="icon-btn" data-act="cuenta-menu" data-id="${esc(id)}" aria-label="Opciones de ${esc(c.nombre)}">${I.more}</button></div>`;
+  const { per, b, error } = balanceActual();
+  let h = chipsPeriodo(per);
+  const bc = b?.cuentas.find(x => x.cuenta.id === id);
+  if (error || !bc) {
+    // Puede no estar en el balance (archivada sin flujos): mostrar al menos el saldo actual
+    let saldo = null; try { saldo = K.saldoCuenta(datos, id, HOY); } catch {}
+    h += `<div class="card" style="margin-top:12px"><div class="hero"><div class="l"><span>${esc(c.tipo === "efectivo" ? "Efectivo" : "Banco")}${c.detalle ? " · " + esc(c.detalle) : ""}</span></div>
+      <div class="amount num">${saldo == null ? "—" : saldoTxt(saldo)}</div><div class="sub">${error ? "No se pudo calcular el balance." : "Sin movimientos en el periodo."}</div></div></div>`;
+    return { titulo: c.nombre, top: topR, html: h };
+  }
+  const ent = bc.entradas, sal = bc.salidas;
+  // Entradas y salidas sin traslados (los traslados se muestran aparte, netos)
+  const totEnt = (ent.interes || 0) + (ent.capital || 0) + (ent.ingresos || 0), totSal = (sal.desembolsos || 0) + (sal.retiros || 0);
+  h += `<div class="card" style="margin-top:12px">
+    <div class="hero"><div class="l"><span>${per.hasta && per.hasta < HOY ? `Saldo al ${fmtFechaCorta(per.hasta)}` : "Saldo hoy"}</span>${c.archivada ? '<span class="chip neutral">Archivada</span>' : c.principal ? '<span class="chip accent">Principal</span>' : ""}</div>
+      <div class="amount num ${bc.saldoFinal < 0 ? "neg" : ""}" style="${bc.saldoFinal < 0 ? "color:var(--danger)" : ""}">${saldoTxt(bc.saldoFinal)}</div>
+      <div class="sub">${c.tipo === "efectivo" ? "Efectivo" : "Banco"}${c.detalle ? " · " + esc(c.detalle) : ""} · ${esc(per.etiqueta)}</div></div>
+    <div class="kv">
+      <div><div class="k">Saldo anterior</div><div class="v num">${saldoTxt(bc.saldoAnterior)}</div><div class="s">al inicio del periodo</div></div>
+      <div><div class="k">Entradas</div><div class="v num ${totEnt ? "ok" : "zero"}">+${money(totEnt)}</div><div class="s">interés ${money(ent.interes || 0)} · capital ${money(ent.capital || 0)}</div></div>
+      <div><div class="k">Salidas</div><div class="v num ${totSal ? "" : "zero"}">−${money(totSal)}</div><div class="s">préstamos ${money(sal.desembolsos || 0)} · retiros ${money(sal.retiros || 0)}</div></div>
+      <div><div class="k">Traslados</div><div class="v num">${signo((ent.trasladosEntrada || 0) - (sal.trasladosSalida || 0))}</div><div class="s">entre cuentas</div></div>
+    </div>
+    ${c.archivada ? "" : `<div class="hero-acts"><button class="btn" data-act="op" data-tipo="traslado" data-cuenta="${esc(id)}">${I.swap}Traslado</button>
+      <button class="icon-btn" data-act="op" data-tipo="retiro" data-cuenta="${esc(id)}" aria-label="Retiro" title="Retiro">${I.minus}</button>
+      <button class="icon-btn" data-act="op" data-tipo="ingreso" data-cuenta="${esc(id)}" aria-label="Ingreso" title="Ingreso">${I.plus}</button></div>`}</div>`;
+  const filas = (bc.flujos || []).map(f => {
+    const u = FLUJO_UI[f.tipo] || FLUJO_UI["saldo-inicial"];
+    const clickable = /^(mov|caja|prestamo):/.test(f.ref || "");
+    // Traslados: título corto ("Desde X" / "Hacia X") y el concepto en la segunda línea.
+    let t1 = f.descripcion || u.txt, t2 = f.descripcion && f.descripcion !== u.txt ? u.txt : "";
+    const mt = /^Traslado (desde|a) (.+?)(?: · (.+))?$/.exec(f.descripcion || "");
+    if (mt) { t1 = `${mt[1] === "desde" ? "Desde" : "Hacia"} ${mt[2]}`; t2 = mt[3] ? `${u.txt} · ${mt[3]}` : u.txt; }
+    const tag = clickable ? `button type="button" data-act="flujo" data-ref="${esc(f.ref)}"` : "div";
+    return `<${tag} class="item has-av">
+      <span class="av cuenta ${u.cls}" aria-hidden="true">${I[u.icon]}</span>
+      <span class="main"><span class="t1">${esc(t1)}</span><span class="t2">${t2 ? esc(t2) + " · " : ""}${fmtFechaCorta(f.fecha)}</span></span>
+      <span class="amt num ${f.valor < 0 ? "" : "pos"}">${signo(f.valor)}</span></${clickable ? "button" : "div"}>`;
+  }).join("");
+  h += `<h2 class="grp-h"><span>Movimientos</span><span class="num">${plural((bc.flujos || []).length, "movimiento")}</span></h2>`;
+  h += filas ? `<div class="card">${filas}</div>` : `<div class="card"><div class="empty-state"><div class="eic">${iconoCuenta(c)}</div><h3>Sin movimientos</h3><p>No hay entradas ni salidas en ${esc(per.etiqueta.toLowerCase())}.</p></div></div>`;
+  return { titulo: c.nombre, top: topR, html: h };
+}
+
+/* ---------- AJUSTES ---------- */
+function vistaAjustes() {
+  const c = cfg();
+  const html = `<form id="cfg-form" novalidate>
+    <h2 class="grp-h">General</h2>
+    <div class="card">
+      <div class="frow"><label for="s-titulo">Título</label><input id="s-titulo" name="titulo" value="${esc(c.titulo)}" placeholder="Créditos" autocomplete="off"></div>
+      <div class="frow"><label for="s-prest">Tu nombre</label><input id="s-prest" name="prestamista" value="${esc(c.prestamista)}" placeholder="Para firmar mensajes" autocomplete="name"></div>
+      <div class="frow"><label for="s-dias">Avisar antes</label><input id="s-dias" name="diasAviso" type="number" min="0" max="30" inputmode="numeric" class="num" value="${esc(c.diasAviso)}" style="max-width:5em"><span class="unit">días</span></div>
+    </div>
+    <p class="grp-f">Los cobros que vencen en esos días aparecen en "Próximos".</p>
+    <h2 class="grp-h">Mensaje de cobro (WhatsApp)</h2>
+    <div class="card"><div class="frow stack"><label for="s-plantilla">Plantilla</label><textarea id="s-plantilla" name="plantillaCobro">${esc(c.plantillaCobro)}</textarea>
+      <div class="vars" role="group" aria-label="Insertar variable">${["{nombre}","{periodo}","{valor}","{pendiente}","{fecha}"].map(v => `<button type="button" class="qchip" data-act="ins-var" data-v="${v}">${v}</button>`).join("")}</div></div></div>
+    <p class="grp-f" id="s-preview-wrap"><span id="s-preview-lbl">Vista previa:</span> <span id="s-preview"></span></p>
+    <button class="btn block" type="submit">Guardar ajustes</button>
+  </form>
+  <h2 class="grp-h">Datos</h2>
+  <div class="card pad small muted" style="line-height:1.5">${DEMO
+    ? `Estás en <b>modo demo</b>: los datos son de ejemplo y se pierden al recargar. Fecha simulada: ${fmtFecha(HOY)}. <a href="./" class="link-inline">Abrir la app real</a>`
+    : `Los datos se guardan en Firebase (ruta <code>creditos/main</code>) y se sincronizan entre tus dispositivos. Cualquiera con el enlace de la app puede abrirla. <a href="?demo" class="link-inline">Probar el modo demo</a>`}</div>`;
+  return { titulo: "Ajustes", top: "", html };
+}
+function previewPlantilla() {
+  const t = $("#s-plantilla"); if (!t) return;
+  let vars = null;
+  try {
+    const g = calcular().grupos;
+    const cb = [...(g?.vencido || []), ...(g?.hoy || []), ...(g?.proximos || [])][0];
+    if (cb) { const p = datos.prestamos[cb.prestamoId]; vars = varsCobro(cb, deudorDe(p), p); }
+  } catch (e) { console.error(e); }
+  const ejemplo = !vars;
+  if (ejemplo) vars = { nombre: "Ana", periodo: "marzo 2026", valor: money(120000), pendiente: money(120000), fecha: "15/03/2026" };
+  $("#s-preview-lbl").textContent = ejemplo ? "Ejemplo:" : "Vista previa:";
+  try { $("#s-preview").textContent = mensajeCobro(t.value, vars); }
+  catch { $("#s-preview").textContent = ""; }
+}
+
+/* ============================================================
+   HOJAS INFERIORES / DIÁLOGOS
+   ============================================================ */
+const sheets = [];
+function openSheet({ html, label, cls = "", onClose, init }) {
+  const opener = document.activeElement;
+  const openerSel = selectorDe(opener);
+  const m = document.createElement("div");
+  m.className = "modal";
+  m.innerHTML = `<div class="sheet ${cls}" role="dialog" aria-modal="true" aria-label="${esc(label)}">${html}</div>`;
+  $("#sheet-root").appendChild(m);
+  document.body.classList.add("sheet-open");
+  $("#main").inert = true; $("nav.tabs").inert = true; $("header.nav").inert = true;
+  const s = { m, opener, openerSel, onClose };
+  sheets.push(s);
+  m.addEventListener("click", ev => { if (ev.target === m) closeSheet(s); });
+  init?.(m.firstElementChild, s);
+  const f = m.querySelector("[autofocus]") || m.querySelector("input,textarea,select,button");
+  // Solo si el usuario no ha tocado ya otro campo de la hoja (si no, lo que escribe cae en el campo equivocado).
+  setTimeout(() => { if (!m.contains(document.activeElement)) f?.focus({ preventScroll: true }); }, 30);
+  return s;
+}
+function closeSheet(s = sheets.at(-1)) {
+  if (!s) return;
+  const i = sheets.indexOf(s); if (i < 0) return;
+  sheets.splice(i, 1);
+  s.m.remove();
+  if (!sheets.length) { document.body.classList.remove("sheet-open"); $("#main").inert = false; $("nav.tabs").inert = false; $("header.nav").inert = false; }
+  s.onClose?.();
+  if (s.opener?.isConnected && s.opener !== document.body) s.opener.focus({ preventScroll: true });
+  // Si la vista se vuelve a pintar (onDatos llega después), el botón se reemplaza: buscar el equivalente o el título.
+  const reenfocar = () => {
+    if (sheets.length) return;
+    if (document.activeElement && document.activeElement !== document.body && document.activeElement.isConnected) return;
+    const el = (s.openerSel && document.querySelector(s.openerSel)) || $("#view-title");
+    el?.focus({ preventScroll: true });
+  };
+  reenfocar(); setTimeout(reenfocar, 60); setTimeout(reenfocar, 300);
+}
+function selectorDe(el) {
+  if (!el || el === document.body || !el.isConnected) return null;
+  if (el.id) return "#" + CSS.escape(el.id);
+  const attrs = ["data-act", "data-id", "data-tipo", "data-v"].filter(a => el.hasAttribute(a)).map(a => `[${a}="${CSS.escape(el.getAttribute(a))}"]`).join("");
+  return attrs ? el.tagName.toLowerCase() + attrs : null;
+}
+function closeAllSheets() { while (sheets.length) closeSheet(sheets.at(-1)); }
+document.addEventListener("keydown", ev => {
+  if (ev.key === "Escape" && sheets.length) { ev.preventDefault(); closeSheet(); }
+  if (ev.key === "Tab" && sheets.length) { // atrapa el foco dentro de la hoja
+    const f = $$('button:not([disabled]),input,select,textarea,a[href],summary', sheets.at(-1).m).filter(x => x.offsetParent !== null);
+    if (!f.length) return;
+    if (ev.shiftKey && document.activeElement === f[0]) { ev.preventDefault(); f.at(-1).focus(); }
+    else if (!ev.shiftKey && document.activeElement === f.at(-1)) { ev.preventDefault(); f[0].focus(); }
+  }
+});
+const sheetBar = (titulo, guardar = "Guardar") => `<div class="grabber" aria-hidden="true"></div><div class="sheet-bar"><button type="button" class="link-btn" data-close>Cancelar</button><h3>${esc(titulo)}</h3><button type="submit" class="link-btn strong r" data-save>${guardar}</button></div>`;
+
+function acciones(titulo, lista) {
+  openSheet({ label: titulo, cls: "action", html: `<div class="acts-card"><div class="ttl">${esc(titulo)}</div>${lista.map((a, i) => `<button data-i="${i}" class="${a.danger ? "danger" : ""}">${a.icon || ""}${esc(a.label)}</button>`).join("")}</div>
+    <div class="acts-card acts-cancel"><button data-close>Cancelar</button></div>`,
+    init: (el, s) => {
+      el.addEventListener("click", ev => {
+        const b = ev.target.closest("button"); if (!b) return;
+        closeSheet(s);
+        if (b.dataset.i != null) lista[+b.dataset.i].fn();
+      });
+    } });
+}
+function confirmar({ titulo, texto, ok = "Eliminar", peligro = true }) {
+  return new Promise(res => {
+    let r = false;
+    openSheet({ label: titulo, cls: "action", onClose: () => res(r), html: `<div class="acts-card"><div class="confirm-body"><h3>${esc(titulo)}</h3><p>${texto}</p></div>
+      <button data-ok class="${peligro ? "danger" : ""}" style="font-weight:600">${esc(ok)}</button></div><div class="acts-card acts-cancel"><button data-close>Cancelar</button></div>`,
+      init: (el, s) => el.addEventListener("click", ev => { if (ev.target.closest("[data-ok]")) { r = true; closeSheet(s); } else if (ev.target.closest("[data-close]")) closeSheet(s); }) });
+  });
+}
+document.addEventListener("click", ev => { const c = ev.target.closest("[data-close]"); if (c && sheets.length) { ev.preventDefault(); closeSheet(); } });
+
+/* ---------- TOAST ---------- */
+let toastT = null;
+function toast(msg, accion) {
+  const t = $("#toast");
+  t.innerHTML = `<span class="msg">${esc(msg)}</span>${accion ? `<button type="button">${esc(accion.label)}</button>` : ""}`;
+  if (accion) t.querySelector("button").onclick = () => { t.classList.remove("show"); accion.fn(); };
+  t.classList.add("show");
+  const dur = accion ? (matchMedia("(min-width:700px)").matches ? 12000 : 9000) : 2600;
+  const programar = ms => { clearTimeout(toastT); toastT = setTimeout(() => { if (t.matches(":hover,:focus-within")) programar(1500); else t.classList.remove("show"); }, ms); };
+  programar(dur);
+}
+const fail = e => { console.error(e); toast("Error: " + (e?.message || e)); };
+
+/* ---------- campos de dinero ---------- */
+const nfMiles = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0 });
+function bindMoney(input, onChange) {
+  const fmt = () => {
+    const pos = input.selectionStart, antes = input.value.length;
+    const n = parseMoney(input.value);
+    input.value = n ? nfMiles.format(n) : "";
+    const delta = input.value.length - antes;
+    try { if (document.activeElement === input) input.setSelectionRange(Math.max(0, pos + delta), Math.max(0, pos + delta)); } catch {}
+    onChange?.(n);
+  };
+  input.addEventListener("input", fmt);
+  if (input.value) input.value = nfMiles.format(parseMoney(input.value));
+}
+const setMoney = (input, n) => { input.value = n ? nfMiles.format(n) : ""; input.dispatchEvent(new Event("input")); };
+const parseTasa = s => { const v = parseFloat(String(s).replace(/\s|%/g, "").replace(",", ".")); return Number.isFinite(v) ? v : NaN; };
+function marcarErrores(form, errores) {
+  $$(".frow", form).forEach(r => r.classList.remove("invalid"));
+  $$(".ferr[data-for]", form).forEach(x => x.remove());
+  for (const [campo, msg] of Object.entries(errores || {})) {
+    const inp = form.querySelector(`[name="${campo}"]`);
+    const row = inp?.closest(".frow");
+    if (row) { row.classList.add("invalid"); inp.setAttribute("aria-invalid", "true");
+      const p = document.createElement("p"); p.className = "ferr"; p.dataset.for = campo; p.id = "err-" + campo; p.textContent = msg;
+      inp.setAttribute("aria-describedby", p.id);
+      row.closest(".card").after(p); }
+  }
+  const first = Object.keys(errores || {})[0];
+  if (first) form.querySelector(`[name="${first}"]`)?.focus();
+}
+
+/* ---------- DEUDOR ---------- */
+function formDeudor(id, alGuardar) {
+  const d = id ? datos.deudores[id] : null;
+  openSheet({ label: d ? "Editar deudor" : "Nuevo deudor",
+    html: `<form novalidate>${sheetBar(d ? "Editar deudor" : "Nuevo deudor")}
+      <div class="card" style="margin-top:8px">
+        <div class="frow"><label for="f-nombre">Nombre</label><input id="f-nombre" name="nombre" value="${esc(d?.nombre || "")}" placeholder="Nombre de la persona" autocomplete="off" required autofocus></div>
+        <div class="frow"><label for="f-tel">WhatsApp</label><input id="f-tel" name="telefono" type="tel" inputmode="tel" value="${esc(d?.telefono || "")}" placeholder="300 123 4567" autocomplete="off"></div>
+      </div>
+      <p class="grp-f">El número se usa para enviar recordatorios por WhatsApp. Si no tiene +, se asume Colombia (+57).</p>
+      <div class="card" style="margin-top:16px"><div class="frow stack"><label for="f-notas">Notas</label><textarea id="f-notas" name="notas" placeholder="Opcional">${esc(d?.notas || "")}</textarea></div></div>
+      <button class="btn block" type="submit">${d ? "Guardar cambios" : "Agregar deudor"}</button></form>`,
+    init: (el, s) => {
+      const f = $("form", el);
+      f.addEventListener("submit", async ev => {
+        ev.preventDefault();
+        const nuevo = { ...(d || {}), nombre: f.nombre.value.trim(), telefono: "", notas: f.notas.value.trim() };
+        try { nuevo.telefono = M.normalizarTelefono(f.telefono.value); } catch { nuevo.telefono = f.telefono.value.trim(); }
+        const err = M.validarDeudor(nuevo);
+        if (Object.keys(err).length) return marcarErrores(f, err);
+        try { const nid = await D.guardarDeudor(nuevo); closeSheet(s); toast(d ? "Deudor actualizado" : `${nuevo.nombre} agregado`); alGuardar?.(nid); } catch (e) { fail(e); }
+      });
+    } });
+}
+
+/* ---------- PRÉSTAMO ---------- */
+function formPrestamo({ id, deudorId } = {}) {
+  const p = id ? datos.prestamos[id] : null;
+  const ds = Object.values(datos.deudores || {}).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  if (!ds.length) { formDeudor(null, nid => formPrestamo({ deudorId: nid })); return; }
+  const dsel = p?.deudorId || deudorId || "";
+  const hayMovs = p && movsDe(p.id).length > 0;
+  openSheet({ label: p ? "Editar préstamo" : "Nuevo préstamo",
+    html: `<form novalidate>${sheetBar(p ? "Editar préstamo" : "Nuevo préstamo")}
+      <div class="card" style="margin-top:8px">
+        <div class="frow"><label for="f-deudor">Deudor</label><select id="f-deudor" name="deudorId">${dsel ? "" : '<option value="">Elegir…</option>'}${ds.map(d => `<option value="${esc(d.id)}" ${d.id === dsel ? "selected" : ""}>${esc(d.nombre)}</option>`).join("")}<option value="__nuevo">+ Nuevo deudor…</option></select></div>
+        <div class="frow"><label for="f-nombre-p">Nombre</label><input id="f-nombre-p" name="nombre" value="${esc(p?.nombre || "")}" placeholder="Opcional (p. ej. Moto)" autocomplete="off"></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <div class="frow"><label for="f-cap">Capital prestado</label><input id="f-cap" name="capitalInicial" inputmode="numeric" class="num" value="${p ? p.capitalInicial : ""}" placeholder="$ 0" autocomplete="off" ${dsel ? "autofocus" : ""}></div>
+        <div class="frow"><label for="f-tasa">Interés mensual</label><input id="f-tasa" name="tasaMensual" inputmode="decimal" class="num" value="${p ? String(p.tasaMensual).replace(".", ",") : ""}" placeholder="2,5" autocomplete="off" style="max-width:6em"><span class="unit">%</span></div>
+        <div class="frow"><label for="f-fdes">Fecha del préstamo</label><input id="f-fdes" name="fechaDesembolso" type="date" value="${esc(p?.fechaDesembolso || HOY)}"></div>
+        <div class="frow"><label for="f-sale">Sale de</label><select id="f-sale" name="cuentaId">${opcionesCuentas(p ? (p.cuentaId || "") : "", { vacio: "No registrar" })}</select></div>
+      </div>
+      <div class="preview" id="p-prev" aria-live="polite"></div>
+      ${hayMovs ? `<p class="grp-f">Este préstamo ya tiene pagos. Si cambias el capital, la tasa o las fechas, se recalculan todos los cobros.</p>` : ""}
+      <details class="adv" ${p && p.fechaPrimerCobro !== p.fechaDesembolso ? "open" : ""}><summary>Opciones avanzadas</summary>
+        <div class="card"><div class="frow"><label for="f-fpc">Primer cobro de interés</label><input id="f-fpc" name="fechaPrimerCobro" type="date" value="${esc(p?.fechaPrimerCobro || p?.fechaDesembolso || HOY)}"></div></div>
+        <p class="grp-f">El interés es anticipado: por defecto el primer cobro es el mismo día del préstamo y luego ese día de cada mes.</p>
+        <div class="card" style="margin-top:12px"><div class="frow stack"><label for="f-notas-p">Notas</label><textarea id="f-notas-p" name="notas" placeholder="Opcional">${esc(p?.notas || "")}</textarea></div></div>
+      </details>
+      <button class="btn block" type="submit">${p ? "Guardar cambios" : "Crear préstamo"}</button></form>`,
+    init: (el, s) => {
+      const f = $("form", el);
+      const fpcTocado = { v: !!(p && p.fechaPrimerCobro !== p.fechaDesembolso) };
+      const prev = () => {
+        const cap = parseMoney(f.capitalInicial.value), t = parseTasa(f.tasaMensual.value);
+        const box = $("#p-prev", el);
+        if (!cap || !Number.isFinite(t)) { box.innerHTML = "Escribe el capital y la tasa para ver la cuota mensual."; return; }
+        const ev = M.validarPrestamo({ deudorId: "x", capitalInicial: cap, tasaMensual: t, fechaDesembolso: f.fechaDesembolso.value || HOY });
+        if (ev.capitalInicial || ev.tasaMensual) { box.innerHTML = esc(ev.tasaMensual ? "Corrige la tasa para ver la cuota mensual." : "Corrige el capital para ver la cuota mensual."); return; }
+        const cuota = M.cuotaDe(cap, t);
+        const fpc = f.fechaPrimerCobro.value || f.fechaDesembolso.value;
+        box.innerHTML = `Cuota de interés: <b>${money(cuota)}</b> al mes<br><span class="small">Primer cobro el ${fmtFecha(fpc)}; luego el día ${+fpc.slice(8)} de cada mes.</span>`;
+      };
+      bindMoney(f.capitalInicial, prev);
+      f.tasaMensual.addEventListener("input", prev);
+      f.fechaDesembolso.addEventListener("change", () => { if (!fpcTocado.v) f.fechaPrimerCobro.value = f.fechaDesembolso.value; prev(); });
+      f.fechaPrimerCobro.addEventListener("change", () => { fpcTocado.v = true; prev(); });
+      bindSelectCuenta(f.cuentaId);
+      f.deudorId.addEventListener("change", () => {
+        if (f.deudorId.value !== "__nuevo") return;
+        f.deudorId.value = dsel || "";
+        formDeudor(null, nid => { const o = new Option(datos.deudores[nid]?.nombre || "Nuevo", nid, true, true); f.deudorId.add(o, f.deudorId.options.length - 1); f.deudorId.value = nid; });
+      });
+      prev();
+      f.addEventListener("submit", async ev => {
+        ev.preventDefault();
+        const nuevo = { ...(p || {}), deudorId: f.deudorId.value === "__nuevo" ? "" : f.deudorId.value, nombre: f.nombre.value.trim(),
+          capitalInicial: parseMoney(f.capitalInicial.value), tasaMensual: parseTasa(f.tasaMensual.value),
+          fechaDesembolso: f.fechaDesembolso.value, fechaPrimerCobro: f.fechaPrimerCobro.value || f.fechaDesembolso.value,
+          notas: f.notas.value.trim(), cerrado: p?.cerrado || false,
+          cuentaId: f.cuentaId.value && f.cuentaId.value !== "__nueva" ? f.cuentaId.value : null };
+        const err = { ...M.validarPrestamo(nuevo, p ? movsDe(p.id) : []) };
+        if (!nuevo.deudorId) err.deudorId = "Elige el deudor.";
+        if (Object.keys(err).length) { if (err.fechaPrimerCobro) $("details.adv", el).open = true; return marcarErrores(f, err); }
+        try { const nid = await D.guardarPrestamo(nuevo); closeSheet(s); toast(p ? "Préstamo actualizado" : "Préstamo creado");
+          if (!p) location.hash = "#/prestamo/" + encodeURIComponent(nid); } catch (e) { fail(e); }
+      });
+    } });
+}
+
+/* ---------- PAGO ---------- */
+function formPago(prestamoId, movId, alGuardar) {
+  const p = datos.prestamos[prestamoId];
+  if (!p) return;
+  const edit = movId ? datos.movimientos[movId] : null;
+  const todos = movsDe(prestamoId);
+  const base = edit ? todos.filter(m => m.id !== edit.id) : todos;   // movimientos sin el que se edita
+  const d = deudorDe(p);
+  let tipo = edit ? edit.tipo : "interes";
+  const titulo = edit ? (edit.tipo === "capital" ? "Editar abono" : "Editar pago") : "Registrar pago";
+  let cuentaIni = edit ? (edit.cuentaId || "") : "";
+  if (!edit) { try { cuentaIni = K.cuentaPorDefecto(datos, prestamoId) || ""; } catch (e) { console.error(e); } }
+  // Al editar una parte de un pago mixto, la otra parte comparte cuenta, fecha y referencia.
+  const hermanos = edit?.grupoId ? base.filter(m => m.grupoId === edit.grupoId) : [];
+  const sinCuentas = !cuentasActivas().length;
+  openSheet({ label: titulo,
+    html: `<form novalidate>${sheetBar(titulo)}
+      <p class="small muted" style="text-align:center;margin:4px 0 10px">${esc(d?.nombre || "")} · ${esc(nombrePrestamo(p))}</p>
+      ${edit ? "" : `<div class="seg" role="radiogroup" aria-label="Tipo de pago">
+        <button type="button" role="radio" data-tipo="interes">Interés</button>
+        <button type="button" role="radio" data-tipo="capital">Capital</button>
+        <button type="button" role="radio" data-tipo="mixto">Mixto</button></div>`}
+      <div class="card" style="margin-top:12px">
+        <label class="sr-only" for="f-valor" id="lbl-valor">Valor</label>
+        <div class="big-input"><span aria-hidden="true">$</span><input id="f-valor" name="valor" inputmode="numeric" autocomplete="off" placeholder="0" value="${edit ? edit.valor : ""}" autofocus aria-describedby="valor-hint"></div>
+        <p class="small muted" id="valor-hint" style="text-align:center;margin:0 16px 4px"></p>
+        <div class="quick" id="quick"></div>
+      </div>
+      <div class="card" id="split" style="margin-top:12px" hidden>
+        <div class="frow"><label for="f-si">A interés</label><input id="f-si" name="splitInteres" inputmode="numeric" class="num" autocomplete="off"></div>
+        <div class="frow"><label for="f-sc">A capital</label><input id="f-sc" name="splitCapital" inputmode="numeric" class="num" autocomplete="off"></div>
+      </div>
+      <div class="preview" id="pg-prev" aria-live="polite" hidden></div>
+      <div class="card" style="margin-top:12px">
+        <div class="frow"><label for="f-cuenta">Recibido en</label><select id="f-cuenta" name="cuentaId" aria-describedby="f-cuenta-ayuda">${opcionesCuentas(cuentaIni, sinCuentas ? { vacio: "Sin cuenta (elige o crea una)" } : {})}</select></div>
+        <div class="frow"><label for="f-fecha">Fecha</label><input id="f-fecha" name="fecha" type="date" value="${esc(edit?.fecha || HOY)}"></div>
+        <div class="frow"><label for="f-ref">Referencia</label><input id="f-ref" name="referencia" value="${esc(edit?.referencia || "")}" placeholder="Nequi, transferencia…" autocomplete="off"></div>
+        <div class="frow"><label for="f-nota">Nota</label><input id="f-nota" name="nota" value="${esc(edit?.nota || "")}" placeholder="Opcional" autocomplete="off"></div>
+      </div>
+      <p class="grp-f" id="f-cuenta-ayuda">${sinCuentas ? "Crea una cuenta (banco o efectivo) en “Recibido en” para saber dónde está el dinero que recibes."
+        : hermanos.length ? "La cuenta, la fecha y la referencia se aplican también a la otra parte de este pago mixto." : ""}</p>
+      <button class="btn block" type="submit" id="pg-save">Guardar</button></form>`,
+    init: (el, s) => {
+      const f = $("form", el);
+      const prevBox = $("#pg-prev", el), quick = $("#quick", el), hint = $("#valor-hint", el), split = $("#split", el), saveBtn = $("#pg-save", el), saveTop = $("[data-save]", el);
+      let splitManual = false;
+      let opcionExceso = "corregir", exceso = null;   // abono el día de un cobro ya pagado con la cuota anterior
+      const estadoBase = () => M.estadoPrestamo(p, base, HOY, { diasAviso: cfg().diasAviso });
+      const setTipo = t => {
+        tipo = t; splitManual = false;
+        $$(".seg button", el).forEach(b => b.setAttribute("aria-checked", b.dataset.tipo === t));
+        split.hidden = t !== "mixto";
+        $("#lbl-valor", el).textContent = t === "mixto" ? "Valor total" : t === "capital" ? "Valor del abono" : "Valor del pago";
+        actualizar();
+      };
+      const chipsQuick = (e, fecha) => {
+        const cap = M.capitalEn(p, base, fecha);
+        const ch = [];
+        if (tipo === "interes") {
+          if (e.interesPendiente) ch.push(["Pendiente", e.interesPendiente]);
+          ch.push(["Cuota", e.cuotaActual]);
+        } else if (tipo === "capital") {
+          ch.push(["Todo el capital", cap]);
+        } else {
+          // Saldar todo: el interés se calcula ya con el abono total (un abono el día del cobro baja ese cobro).
+          if (cap > 0) {
+            const sim = M.estadoPrestamo(p, [...base, { id: "__sim", prestamoId: p.id, tipo: "capital", fecha, valor: cap, createdAt: Infinity }], fecha);
+            ch.push(["Saldar todo", sim.interesPendiente + cap]);
+          }
+        }
+        quick.innerHTML = ch.filter(([, v]) => v > 0).map(([l, v]) => `<button type="button" class="qchip" data-v="${v}">${l} · ${money(v)}</button>`).join("");
+      };
+      const movsNuevos = (valor, fecha) => {
+        const comun = { prestamoId: p.id, fecha, cuentaId: f.cuentaId.value && f.cuentaId.value !== "__nueva" ? f.cuentaId.value : null, referencia: f.referencia.value.trim(), nota: f.nota.value.trim() };
+        if (edit) return [{ ...edit, ...comun, valor }];
+        if (tipo !== "mixto") return [{ ...comun, tipo, valor, grupoId: null }];
+        const vi = parseMoney(f.splitInteres.value), vc = parseMoney(f.splitCapital.value);
+        return [vi && { ...comun, tipo: "interes", valor: vi }, vc && { ...comun, tipo: "capital", valor: vc }].filter(Boolean);
+      };
+      // Aplica la opción elegida para el interés que sobra. Devuelve { lista, eliminar }.
+      const conAjuste = (lista0, exc) => {
+        if (!exc || opcionExceso === "favor") return { lista: lista0, eliminar: [] };
+        const lista = lista0.map((m, i) => ({ ...m, _tmp: m.id || "__n" + i }));
+        const eliminar = [];
+        const op = opcionExceso === "capital" ? exc.capital : exc;
+        for (const a of op.ajustes) {
+          const nuevo = lista.find(m => m._tmp === a.id);
+          if (nuevo) nuevo.valor = a.valorNuevo;
+          else if (a.valorNuevo > 0) lista.push({ ...base.find(m => m.id === a.id), valor: a.valorNuevo });
+          else eliminar.push(a.id);
+        }
+        if (opcionExceso === "capital") { const ab = lista.find(m => m.tipo === "capital"); if (ab) ab.valor += exc.capital.extra; }
+        return { lista: lista.filter(m => m.valor > 0).map(({ _tmp, ...m }) => m), eliminar };
+      };
+      const textoExceso = exc => {
+        const ab = movsNuevos(parseMoney(f.valor.value), f.fecha.value || HOY).find(m => m.tipo === "capital");
+        const op = (v, t) => `<label class="opt"><input type="radio" name="exceso" value="${v}"${opcionExceso === v ? " checked" : ""}> <span>${t}</span></label>`;
+        return `<div class="exceso" role="radiogroup" aria-label="Qué hacer con el interés que sobra"><b>El interés del ${fmtFechaCorta(exc.fecha)} baja de ${money(exc.cuotaAntes)} a ${money(exc.cuotaDespues)}</b> con este abono, y ya se habían pagado ${money(exc.pagado)}. ¿Qué hacemos con ${money(exc.exceso)}?`
+          + op("corregir", `Corregir el pago de interés a <b>${money(exc.pagado - exc.exceso)}</b>`)
+          + op("favor", `Dejar ${money(exc.exceso)} a favor para el próximo cobro`)
+          + op("capital", `Sumarlo al abono a capital (queda en ${money((ab?.valor || 0) + exc.capital.extra)})`) + `</div>`;
+      };
+      let estadoValido = false;
+      const validar = (lista, valor) => {
+        if (!valor) return "Escribe el valor.";
+        if (tipo === "mixto") {
+          const vi = parseMoney(f.splitInteres.value), vc = parseMoney(f.splitCapital.value);
+          if (vi + vc !== valor) return `Interés + capital (${money(vi + vc)}) debe sumar ${money(valor)}.`;
+          if (!lista.length) return "Escribe cómo se reparte el pago.";
+        }
+        let acum = base;
+        for (const m of lista) {
+          const err = M.validarMovimiento(p, acum, m);
+          if (err) return err;
+          acum = [...acum, { ...m, id: m.id || "__tmp" + acum.length, createdAt: Date.now() }];
+        }
+        return null;
+      };
+      const actualizar = () => {
+        const valor = parseMoney(f.valor.value);
+        const fecha = f.fecha.value || HOY;
+        let e; try { e = estadoBase(); } catch (er) { prevBox.hidden = false; prevBox.className = "preview danger"; prevBox.textContent = er.message; return; }
+        chipsQuick(e, fecha);
+        hint.textContent = tipo === "capital" ? `Capital vigente: ${money(M.capitalEn(p, base, fecha))}` : e.interesPendiente ? `Interés pendiente: ${money(e.interesPendiente)}` : `Cuota mensual: ${money(e.cuotaActual)}`;
+        if (tipo === "mixto" && !splitManual) {
+          try { const pr = M.proponerMixto(p, base, valor, fecha, HOY); f.splitInteres.value = nfMiles.format(pr.interes || 0); f.splitCapital.value = pr.capital ? nfMiles.format(pr.capital) : (pr.sobrante ? "" : "");
+            if (pr.sobrante > 0) { mostrar("danger", `El pago supera el interés pendiente más todo el capital por ${money(pr.sobrante)}.`); estadoValido = false; return sync(); } } catch (er) { console.error(er); }
+        }
+        const lista = movsNuevos(valor, fecha);
+        const err = validar(lista, valor);
+        if (err) { estadoValido = false; if (valor) mostrar("danger", esc(err)); else prevBox.hidden = true; return sync(); }
+        estadoValido = true;
+        try { exceso = M.excesoPorAbono(p, base, lista.map((m, i) => ({ ...m, id: m.id || "__n" + i, createdAt: Date.now() + i }))); } catch (er) { console.error(er); exceso = null; }
+        // Vista previa (con la opción elegida para el interés que sobra)
+        const vista = conAjuste(lista, exceso).lista;
+        const idsVista = new Set(vista.map(m => m.id).filter(Boolean));
+        const baseV = base.filter(m => !idsVista.has(m.id) && !(exceso && opcionExceso !== "favor" && (opcionExceso === "capital" ? exceso.capital : exceso).ajustes.some(a => a.id === m.id && a.valorNuevo === 0)));
+        const cap = vista.filter(m => m.tipo === "capital").reduce((s2, m) => s2 + m.valor, 0);
+        const int = vista.filter(m => m.tipo === "interes").reduce((s2, m) => s2 + m.valor, 0);
+        let html = "";
+        if (cap) {
+          const conInt = [...baseV, ...vista.filter(m => m.tipo === "interes").map((m, i) => ({ ...m, id: m.id || "__i" + i, createdAt: Date.now() }))];
+          const sim = M.simularAbono(p, edit ? baseV : conInt, cap, fecha);
+          if (sim.error) { estadoValido = false; mostrar("danger", esc(sim.error)); return sync(); }
+          html += `Nueva cuota mensual: <b>${money(sim.cuotaDespues)}</b> <span class="strike num">(antes ${money(sim.cuotaAntes)})</span><br><span class="small">Capital: ${money(sim.capitalAntes)} → <b>${money(sim.capitalDespues)}</b>${sim.capitalDespues === 0 ? " · ¡queda saldado!" : ""}</span>`;
+        }
+        if (int) {
+          try {
+            const tmp = [...baseV, ...vista.map((m, i) => ({ ...m, id: m.id || "__n" + i, createdAt: Date.now() + i }))];
+            const e2 = M.estadoPrestamo(p, tmp, HOY, { diasAviso: cfg().diasAviso });
+            html += (html ? "<br>" : "") + (e2.saldoFavor ? `Interés al día. Queda <b>${money(e2.saldoFavor)}</b> a favor para el próximo cobro.`
+              : e2.interesPendiente ? `Después del pago quedan <b>${money(e2.interesPendiente)}</b> de interés pendiente.` : `Con este pago el interés queda <b>al día</b>.`);
+          } catch (er) { console.error(er); }
+        }
+        if (exceso) html += (html ? "<br>" : "") + textoExceso(exceso);
+        mostrar("ok", html);
+        sync();
+      };
+      const mostrar = (cls, html) => { prevBox.hidden = !html; prevBox.className = "preview " + (cls === "ok" ? "" : cls); prevBox.innerHTML = html; };
+      const sync = () => { saveBtn.disabled = !estadoValido; saveTop.disabled = !estadoValido; };
+      bindMoney(f.valor, () => { splitManual = false; actualizar(); });
+      bindMoney(f.splitInteres, () => { splitManual = true; const t = parseMoney(f.valor.value), vi = parseMoney(f.splitInteres.value); f.splitCapital.value = nfMiles.format(Math.max(0, t - vi)); actualizar(); });
+      bindMoney(f.splitCapital, () => { splitManual = true; const t = parseMoney(f.valor.value), vc = parseMoney(f.splitCapital.value); f.splitInteres.value = nfMiles.format(Math.max(0, t - vc)); actualizar(); });
+      f.fecha.addEventListener("change", actualizar);
+      bindSelectCuenta(f.cuentaId);
+      prevBox.addEventListener("change", ev => { if (ev.target.name === "exceso") { opcionExceso = ev.target.value; actualizar(); $(`input[name=exceso][value=${opcionExceso}]`, prevBox)?.focus(); } });
+      quick.addEventListener("click", ev => { const b = ev.target.closest("[data-v]"); if (b) { setMoney(f.valor, +b.dataset.v); f.valor.focus(); } });
+      $$(".seg button", el).forEach(b => b.addEventListener("click", () => setTipo(b.dataset.tipo)));
+      // Por defecto: interés si hay pendiente o próximo cobro
+      setTipo(tipo);
+      f.addEventListener("submit", async ev => {
+        ev.preventDefault();
+        actualizar();
+        if (!estadoValido) { f.valor.focus(); return; }
+        const { lista, eliminar } = conAjuste(movsNuevos(parseMoney(f.valor.value), f.fecha.value || HOY), exceso);
+        if (hermanos.length) {
+          const e0 = lista.find(m => m.id === edit.id) || lista[0];
+          for (const h of hermanos) {
+            if (eliminar.includes(h.id)) continue;
+            const ya = lista.find(m => m.id === h.id);
+            const comun = { cuentaId: e0.cuentaId ?? null, fecha: e0.fecha, referencia: e0.referencia };
+            if (ya) Object.assign(ya, comun); else lista.push({ ...h, ...comun });
+          }
+        }
+        try {
+          const ids = await D.guardarMovimientos(lista, eliminar);
+          closeSheet(s);
+          alGuardar?.(lista);
+          const msg = edit ? "Movimiento actualizado" : tipo === "capital" ? "Abono registrado" : tipo === "mixto" ? "Pago mixto registrado" : "Pago registrado";
+          toast(msg, { label: "Recibo", fn: () => compartirRecibo(ids[0]) });
+        } catch (e) { fail(e); }
+      });
+    } });
+}
+
+/* ---------- CUENTA ---------- */
+function formCuenta(id, alGuardar) {
+  const c = id ? datos.cuentas?.[id] : null;
+  let tipo = c?.tipo || "banco";
+  const titulo = c ? "Editar cuenta" : "Nueva cuenta";
+  const ph = { banco: ["Ej.: Bancolombia ahorros", "Ej.: Ahorros ****1234"], efectivo: ["Ej.: Efectivo casa", "Ej.: Caja fuerte"] };
+  // Por defecto el saldo inicial se toma desde el movimiento más antiguo de la app (para no dejar pagos anteriores fuera).
+  const fechas = [...Object.values(datos.movimientos || {}).map(m => m.fecha), ...Object.values(datos.prestamos || {}).map(x => x.fechaDesembolso),
+    ...Object.values(datos.caja || {}).map(o => o.fecha)].filter(Boolean).sort();
+  const fechaIni = fechas[0] && fechas[0] < HOY ? fechas[0] : HOY;
+  const primera = !Object.keys(datos.cuentas || {}).length;
+  openSheet({ label: titulo,
+    html: `<form novalidate>${sheetBar(titulo)}
+      <div class="seg" role="radiogroup" aria-label="Tipo de cuenta" style="margin-top:8px">
+        <button type="button" role="radio" data-tipo-c="banco">${"Banco"}</button>
+        <button type="button" role="radio" data-tipo-c="efectivo">Efectivo</button></div>
+      <div class="card" style="margin-top:12px">
+        <div class="frow"><label for="c-nombre">Nombre</label><input id="c-nombre" name="nombre" value="${esc(c?.nombre || "")}" autocomplete="off" autofocus></div>
+        <div class="frow"><label for="c-detalle" id="c-detalle-l">Detalle</label><input id="c-detalle" name="detalle" value="${esc(c?.detalle || "")}" autocomplete="off"></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <div class="frow"><label for="c-saldo">Saldo inicial</label><input id="c-saldo" name="saldoInicial" inputmode="numeric" class="num" value="${c ? c.saldoInicial || "" : ""}" placeholder="$ 0" autocomplete="off"></div>
+        <div class="frow"><label for="c-fsaldo">Saldo a la fecha</label><input id="c-fsaldo" name="fechaSaldoInicial" type="date" value="${esc(c?.fechaSaldoInicial || fechaIni)}"></div>
+        <div class="frow"><label for="c-princ">Cuenta principal</label><input id="c-princ" name="principal" type="checkbox" class="switch" ${c ? (c.principal ? "checked" : "") : (primera ? "checked" : "")}></div>
+      </div>
+      <p class="grp-f">El saldo inicial es el dinero que ya había en la cuenta en esa fecha. La principal se propone por defecto al registrar pagos.</p>
+      <button class="btn block" type="submit">${c ? "Guardar cambios" : "Crear cuenta"}</button></form>`,
+    init: (el, s) => {
+      const f = $("form", el);
+      const setTipo = t => {
+        tipo = t;
+        $$("[data-tipo-c]", el).forEach(b => b.setAttribute("aria-checked", b.dataset.tipoC === t));
+        f.nombre.placeholder = ph[t][0]; f.detalle.placeholder = ph[t][1];
+        $("#c-detalle-l", el).textContent = t === "efectivo" ? "Lugar" : "Detalle";
+      };
+      $$("[data-tipo-c]", el).forEach(b => b.addEventListener("click", () => setTipo(b.dataset.tipoC)));
+      setTipo(tipo);
+      bindMoney(f.saldoInicial);
+      f.addEventListener("submit", async ev => {
+        ev.preventDefault();
+        const nueva = { ...(c || {}), nombre: f.nombre.value.trim(), tipo, detalle: f.detalle.value.trim(),
+          saldoInicial: parseMoney(f.saldoInicial.value), fechaSaldoInicial: f.fechaSaldoInicial.value || fechaIni,
+          principal: f.principal.checked, archivada: c?.archivada || false };
+        let err = {};
+        try { err = K.validarCuenta(nueva, Object.values(datos.cuentas || {})); } catch (e) { console.error(e); }
+        if (Object.keys(err).length) return marcarErrores(f, err);
+        try { const nid = await D.guardarCuenta(nueva); closeSheet(s); toast(c ? "Cuenta actualizada" : `${nueva.nombre} creada`); alGuardar?.(nid); } catch (e) { fail(e); }
+      });
+    } });
+}
+
+/* ---------- OPERACIÓN DE CAJA (traslado, retiro, ingreso) ---------- */
+const OP_TXT = { traslado: ["Traslado", "Mover dinero entre tus cuentas. No cuenta como recaudo."], retiro: ["Retiro o gasto", "Dinero que sale de la cuenta."], ingreso: ["Ingreso", "Dinero que entra a la cuenta y no es pago de un préstamo."] };
+function formOperacion(tipo, opId, cuentaPre) {
+  const op = opId ? datos.caja?.[opId] : null;
+  if (op) tipo = op.tipo;
+  if (!Object.keys(datos.cuentas || {}).length) { formCuenta(null, () => formOperacion(tipo, null)); return; }
+  const [nom, ayuda] = OP_TXT[tipo];
+  const titulo = op ? `Editar ${nom.toLowerCase()}` : nom;
+  const activas = cuentasActivas();
+  const orig = op?.cuentaId || cuentaPre || activas[0]?.id || "";
+  const dest = op?.cuentaDestinoId || activas.find(c => c.id !== orig)?.id || "";
+  const lblOrigen = tipo === "ingreso" ? "Entra a" : tipo === "traslado" ? "Desde" : "Sale de";
+  openSheet({ label: titulo,
+    html: `<form novalidate>${sheetBar(titulo)}
+      <p class="small muted" style="text-align:center;margin:4px 0 10px">${esc(ayuda)}</p>
+      <div class="card"><label class="sr-only" for="o-valor">Valor</label>
+        <div class="big-input"><span aria-hidden="true">$</span><input id="o-valor" name="valor" inputmode="numeric" autocomplete="off" placeholder="0" value="${op ? op.valor : ""}" autofocus></div>
+        <p class="small muted" id="o-hint" style="text-align:center;margin:0 16px 12px"></p></div>
+      <div class="card" style="margin-top:12px">
+        <div class="frow"><label for="o-cuenta">${lblOrigen}</label><select id="o-cuenta" name="cuentaId">${opcionesCuentas(orig, { vacio: null })}</select></div>
+        ${tipo === "traslado" ? `<div class="frow"><label for="o-dest">Hacia</label><select id="o-dest" name="cuentaDestinoId">${opcionesCuentas(dest, { vacio: null })}</select></div>` : ""}
+        <div class="frow"><label for="o-fecha">Fecha</label><input id="o-fecha" name="fecha" type="date" value="${esc(op?.fecha || HOY)}"></div>
+        <div class="frow"><label for="o-concepto">Concepto</label><input id="o-concepto" name="concepto" value="${esc(op?.concepto || "")}" placeholder="${tipo === "traslado" ? "Consignación" : tipo === "retiro" ? "Mercado, arriendo…" : "Aporte"}" autocomplete="off"></div>
+      </div>
+      <div class="preview" id="o-prev" aria-live="polite" hidden></div>
+      <button class="btn block" type="submit" id="o-save">${op ? "Guardar cambios" : "Guardar"}</button></form>`,
+    init: (el, s) => {
+      const f = $("form", el);
+      const prev = $("#o-prev", el), save = $("#o-save", el), hint = $("#o-hint", el);
+      let confirmado = false;
+      const leer = () => ({ ...(op || {}), tipo, valor: parseMoney(f.valor.value), cuentaId: f.cuentaId.value,
+        ...(tipo === "traslado" ? { cuentaDestinoId: f.cuentaDestinoId.value } : {}), fecha: f.fecha.value || HOY, concepto: f.concepto.value.trim() });
+      const refrescar = () => {
+        confirmado = false; save.textContent = op ? "Guardar cambios" : "Guardar"; prev.hidden = true;
+        const cid = f.cuentaId.value;
+        try { hint.textContent = cid && datos.cuentas[cid] ? `Saldo de ${datos.cuentas[cid].nombre}: ${money(K.saldoCuenta(datos, cid, f.fecha.value || HOY))}` : ""; } catch { hint.textContent = ""; }
+      };
+      bindMoney(f.valor, refrescar);
+      bindSelectCuenta(f.cuentaId, refrescar);
+      if (f.cuentaDestinoId) bindSelectCuenta(f.cuentaDestinoId, refrescar);
+      f.fecha.addEventListener("change", refrescar);
+      refrescar();
+      f.addEventListener("submit", async ev => {
+        ev.preventDefault();
+        const o = leer();
+        let r = { errores: {}, advertencia: null };
+        try { r = K.validarOperacion(o, datos); } catch (e) { console.error(e); }
+        if (!o.valor) r.errores = { ...r.errores, valor: r.errores.valor || "Escribe el valor." };
+        if (Object.keys(r.errores).length) {
+          const e2 = { ...r.errores };
+          if (e2.valor) { prev.hidden = false; prev.className = "preview danger"; prev.textContent = e2.valor; f.valor.focus(); delete e2.valor; }
+          if (Object.keys(e2).length) marcarErrores(f, e2);
+          return;
+        }
+        if (r.advertencia && !confirmado) {
+          confirmado = true;
+          prev.hidden = false; prev.className = "preview danger";
+          prev.innerHTML = `${I.warn.replace("<svg", '<svg style="width:18px;height:18px;vertical-align:-3px"')} ${esc(r.advertencia)}<br><span class="small">Revisa el valor o toca de nuevo para guardar de todos modos.</span>`;
+          save.textContent = "Guardar de todos modos";
+          return;
+        }
+        try { await D.guardarOperacion(o); closeSheet(s); toast(op ? "Operación actualizada" : `${nom} registrado`); } catch (e) { fail(e); }
+      });
+    } });
+}
+function sinAsignarSheet() {
+  const { b } = balanceActual();
+  const movs = b?.sinAsignar?.movimientos || [];
+  if (!movs.length) return toast("No hay pagos sin asignar en este periodo");
+  const filas = [...movs].sort((x, y) => y.fecha.localeCompare(x.fecha)).map(m => {
+    const p = datos.prestamos[m.prestamoId], d = deudorDe(p);
+    return `<button type="button" class="item" data-edit-mov="${esc(m.id)}"><span class="main"><span class="t1">${esc(d?.nombre || "—")}${p?.nombre ? " · " + esc(p.nombre) : ""}</span>
+      <span class="t2">${m.tipo === "capital" ? "Abono a capital" : "Interés"} · ${fmtFechaCorta(m.fecha)}</span></span><span class="amt num">${money(m.valor)}<small>Asignar ›</small></span></button>`;
+  }).join("");
+  openSheet({ label: "Pagos sin asignar", html: `<div class="grabber" aria-hidden="true"></div><div class="sheet-bar"><span></span><h3>Pagos sin asignar</h3><button type="button" class="link-btn strong r" data-close>Listo</button></div>
+    <p class="grp-f" style="margin-top:4px">Toca un pago para indicar en qué cuenta lo recibiste.</p><div class="card">${filas}</div>`,
+    init: (el, s) => el.addEventListener("click", ev => {
+      const x = ev.target.closest("[data-edit-mov]"); if (!x) return;
+      const m = datos.movimientos[x.dataset.editMov]; closeSheet(s);
+      if (m) formPago(m.prestamoId, m.id, lista => {
+        const cid = lista.find(y => y.id === m.id)?.cuentaId;
+        // Tras guardar, volver a la lista (ya sin ese pago) y confirmar a dónde quedó.
+        setTimeout(() => {
+          const quedan = balanceActual().b?.sinAsignar?.n || 0;
+          toast(cid ? `Asignado a ${nombreCuenta(cid)}` : "Pago actualizado");
+          if (quedan) sinAsignarSheet();
+        }, 350);
+      });
+    }) });
+}
+
+/* ============================================================
+   COMPARTIR / WHATSAPP
+   ============================================================ */
+function cobroDePrestamo(prestamoId) {
+  const g = calcular().grupos;
+  for (const t of ["vencido", "hoy", "proximos"]) { const c = g?.[t]?.find(x => x.prestamoId === prestamoId); if (c) return c; }
+  const p = datos.prestamos[prestamoId], e = estadoDe(prestamoId), d = deudorDe(p);
+  return { prestamoId, deudorId: p.deudorId, nombre: d?.nombre + (p.nombre ? " · " + p.nombre : ""),
+    fecha: e?.proximoCobro?.fecha || HOY, valor: e?.interesPendiente || (e?.proximoCobro ? e.proximoCobro.porPagar : e?.cuotaActual) || 0,
+    diasAtraso: e?.diasAtraso || 0, diasParaVencer: e?.proximoCobro ? M.diasEntre(HOY, e.proximoCobro.fecha) : 0, estado: e };
+}
+function abrirWhatsApp(prestamoId) {
+  try {
+    const p = datos.prestamos[prestamoId], d = deudorDe(p);
+    const cb = cobroDePrestamo(prestamoId);
+    const texto = mensajeCobro(cfg().plantillaCobro, varsCobro(cb, d, p));
+    if (!d?.telefono) toast("Sin teléfono: elige el contacto en WhatsApp");
+    window.open(enlaceWhatsApp(d?.telefono || "", texto), "_blank", "noopener");
+  } catch (e) { fail(e); }
+}
+function whatsAppDeudor(deudorId) {
+  const ps = prestamosDe(deudorId).filter(p => !inactivo(p, estadoDe(p.id)));
+  if (!ps.length) { const d = datos.deudores[deudorId]; window.open(enlaceWhatsApp(d?.telefono || "", `Hola ${d?.nombre || ""}`), "_blank", "noopener"); return; }
+  if (ps.length === 1) return abrirWhatsApp(ps[0].id);
+  acciones("¿Sobre qué préstamo?", ps.map(p => ({ label: nombrePrestamo(p), fn: () => abrirWhatsApp(p.id) })));
+}
+async function compartirEstado(prestamoId) {
+  const p = datos.prestamos[prestamoId], d = deudorDe(p), e = estadoDe(prestamoId);
+  const info = { deudor: d, prestamo: p, estado: e, config: cfg(), hoy: HOY, cuentas: datos.cuentas || {} };
+  toast("Generando imagen…");
+  try {
+    const blob = await imagenEstadoCuenta(info);
+    await compartirImagen(blob, { texto: textoEstadoCuenta(info), nombreArchivo: `estado-${(d?.nombre || "cuenta").toLowerCase().replace(/\W+/g, "-")}-${HOY}.png`, telefono: d?.telefono });
+  } catch (er) { if (er?.name !== "AbortError") fail(er); }
+}
+async function compartirRecibo(movId) {
+  const m = datos.movimientos[movId];
+  if (!m) return toast("Ese movimiento ya no existe");
+  const p = datos.prestamos[m.prestamoId], d = deudorDe(p);
+  const todos = movsDe(p.id);
+  const grupo = m.grupoId ? todos.filter(x => x.grupoId === m.grupoId) : [m];
+  const { capitalAntes, capitalDespues, cuotaAntes, cuotaDespues } = M.impactoPago(p, todos, grupo.map(x => x.id), m.fecha);
+  const mi = grupo.find(x => x.tipo === "interes");
+  let aplicacion = [];
+  try { if (mi) aplicacion = M.aplicacionPago(p, todos, mi.id, HOY); } catch (er) { console.error(er); }
+  toast("Generando recibo…");
+  try {
+    const blob = await imagenRecibo({ deudor: d, prestamo: p, movimientos: grupo, aplicacion, capitalAntes, capitalDespues, cuotaAntes, cuotaDespues, config: cfg(), cuentas: datos.cuentas || {} });
+    const total = grupo.reduce((s, x) => s + x.valor, 0);
+    await compartirImagen(blob, { texto: `Recibo de pago ${fmtFecha(m.fecha)}: ${money(total)}. Capital pendiente: ${money(capitalDespues)}.`, nombreArchivo: `recibo-${m.fecha}.png`, telefono: d?.telefono });
+  } catch (er) { if (er?.name !== "AbortError") fail(er); }
+}
+
+async function compartirBalance() {
+  const { per, b, error } = balanceActual();
+  if (error || !b) return fail(error || new Error("No se pudo calcular el balance"));
+  const info = { balance: b, etiqueta: per.etiqueta, config: cfg(), hoy: HOY };
+  toast("Generando imagen…");
+  try {
+    const blob = await imagenBalance(info);
+    await compartirImagen(blob, { texto: textoBalance(info), nombreArchivo: `balance-${(per.desde || "inicio")}-${(per.hasta || HOY)}.png` });
+  } catch (er) { if (er?.name !== "AbortError") fail(er); }
+}
+
+/* ============================================================
+   ELIMINAR CON DESHACER
+   ============================================================ */
+const deshacer = snap => ({ label: "Deshacer", fn: async () => { try { await D.restaurar(snap); toast("Restaurado"); } catch (e) { fail(e); } } });
+async function borrarDeudor(id) {
+  const d = datos.deudores[id]; const ps = prestamosDe(id);
+  const nm = ps.reduce((s, p) => s + movsDe(p.id).length, 0);
+  const ok = await confirmar({ titulo: `¿Eliminar a ${d.nombre}?`, texto: ps.length ? `Se borrarán también ${plural(ps.length, "préstamo")} y ${plural(nm, "movimiento")}. Podrás deshacerlo justo después.` : "Podrás deshacerlo justo después." });
+  if (!ok) return;
+  try { const snap = await D.eliminarDeudor(id); location.hash = "#/deudores"; toast(`${d.nombre} eliminado`, deshacer(snap)); } catch (e) { fail(e); }
+}
+async function borrarPrestamo(id) {
+  const p = datos.prestamos[id]; const nm = movsDe(id).length;
+  const ok = await confirmar({ titulo: "¿Eliminar este préstamo?", texto: `${esc(nombrePrestamo(p))}${nm ? ` y sus ${plural(nm, "movimiento")}` : ""} se borrarán. Podrás deshacerlo justo después.` });
+  if (!ok) return;
+  const dId = p.deudorId;
+  try { const snap = await D.eliminarPrestamo(id); location.hash = "#/deudor/" + encodeURIComponent(dId); toast("Préstamo eliminado", deshacer(snap)); } catch (e) { fail(e); }
+}
+async function borrarMovimiento(id) {
+  const m = datos.movimientos[id];
+  try { const snap = await D.eliminarMovimiento(id); toast(m.tipo === "capital" ? "Abono eliminado" : "Pago eliminado", deshacer(snap)); } catch (e) { fail(e); }
+}
+async function borrarGrupo(grupoId, prestamoId) {
+  const grupo = movsDe(prestamoId).filter(x => x.grupoId === grupoId);
+  const snap = {};
+  try { Object.assign(snap, await D.eliminarMovimientos(grupo.map(x => x.id))); toast("Pago completo eliminado", deshacer(snap)); }
+  catch (e) { if (Object.keys(snap).length) D.restaurar(snap).catch(() => {}); fail(e); }
+}
+async function borrarCuenta(id) {
+  const c = datos.cuentas[id];
+  let enUso = true; try { enUso = K.cuentaEnUso(datos, id); } catch (e) { console.error(e); }
+  if (enUso) {
+    const ok = await confirmar({ titulo: `${c.nombre} tiene movimientos`, texto: "No se puede eliminar porque tiene pagos, préstamos u operaciones. Puedes archivarla: deja de aparecer al registrar pagos y su historial sigue en el balance.", ok: "Archivar", peligro: false });
+    if (ok) archivarCuenta(id);
+    return;
+  }
+  const ok = await confirmar({ titulo: `¿Eliminar ${c.nombre}?`, texto: "Podrás deshacerlo justo después." });
+  if (!ok) return;
+  try { const snap = await D.eliminarCuenta(id); location.hash = "#/caja"; toast("Cuenta eliminada", deshacer(snap)); } catch (e) { fail(e); }
+}
+async function archivarCuenta(id) {
+  const c = datos.cuentas[id];
+  if (!c.archivada) {
+    let saldo = 0; try { saldo = K.saldoCuenta(datos, id, HOY); } catch (e) { console.error(e); }
+    if (saldo !== 0) {
+      const ok = await confirmar({ titulo: `¿Archivar ${c.nombre}?`, texto: `Esta cuenta tiene ${saldoTxt(saldo)}. Trasládalo a otra cuenta antes de archivarla, o se seguirá contando en el saldo.`, ok: "Archivar de todos modos" });
+      if (!ok) return;
+    }
+  }
+  // Una cuenta archivada deja de ser la principal.
+  try { await D.guardarCuenta({ ...c, archivada: !c.archivada, principal: c.archivada ? c.principal : false }); toast(c.archivada ? "Cuenta reactivada" : "Cuenta archivada", { label: "Deshacer", fn: () => D.guardarCuenta({ ...c }).catch(fail) }); } catch (e) { fail(e); }
+}
+async function borrarOperacion(id) {
+  const o = datos.caja[id];
+  try { const snap = await D.eliminarOperacion(id); toast(`${OP_TXT[o.tipo]?.[0] || "Operación"} eliminado`, deshacer(snap)); } catch (e) { fail(e); }
+}
+async function archivar(id) {
+  const p = datos.prestamos[id];
+  try { await D.guardarPrestamo({ ...p, cerrado: !p.cerrado }); toast(p.cerrado ? "Préstamo reactivado" : "Préstamo archivado", { label: "Deshacer", fn: () => D.guardarPrestamo({ ...p }).catch(fail) }); } catch (e) { fail(e); }
+}
+
+function abrirMenuMov(id) {
+  const m = datos.movimientos[id];
+  if (!m) return;
+  const enCaja = ruta().tab === "caja";
+  acciones(`${m.tipo === "capital" ? "Abono" : "Pago"} de ${money(m.valor)} · ${fmtFecha(m.fecha)}`, [
+    ...(enCaja ? [{ label: "Ver préstamo", icon: I.chev, fn: () => { location.hash = "#/prestamo/" + encodeURIComponent(m.prestamoId); } }] : []),
+    { label: "Compartir recibo", icon: I.receipt, fn: () => compartirRecibo(id) },
+    { label: "Editar", icon: I.edit, fn: () => formPago(m.prestamoId, id) },
+    ...(m.grupoId && movsDe(m.prestamoId).filter(x => x.grupoId === m.grupoId).length > 1
+      ? [{ label: "Eliminar pago completo", icon: I.trash, danger: true, fn: () => borrarGrupo(m.grupoId, m.prestamoId) },
+         { label: `Eliminar solo ${m.tipo === "capital" ? "el abono" : "el interés"}`, icon: I.trash, danger: true, fn: () => borrarMovimiento(id) }]
+      : [{ label: "Eliminar", icon: I.trash, danger: true, fn: () => borrarMovimiento(id) }]),
+  ]);
+}
+
+/* ============================================================
+   EVENTOS
+   ============================================================ */
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-act]");
+  if (!b || !datos) return;
+  const id = b.dataset.id;
+  switch (b.dataset.act) {
+    case "back": volver(b.dataset.fb); break;
+    case "new-deudor": formDeudor(null, nid => { if (ruta().vista !== "cobrar") location.hash = "#/deudor/" + encodeURIComponent(nid); else formPrestamo({ deudorId: nid }); }); break;
+    case "new-prestamo": formPrestamo({ deudorId: b.dataset.deudor }); break;
+    case "pago": formPago(id); break;
+    case "wa": abrirWhatsApp(id); break;
+    case "wa-deudor": whatsAppDeudor(id); break;
+    case "share-estado": compartirEstado(id); break;
+    case "deudor-menu": {
+      const d = datos.deudores[id];
+      acciones(d.nombre, [
+        { label: "Editar deudor", icon: I.edit, fn: () => formDeudor(id) },
+        { label: "Nuevo préstamo", icon: I.plus, fn: () => formPrestamo({ deudorId: id }) },
+        { label: "Eliminar deudor", icon: I.trash, danger: true, fn: () => borrarDeudor(id) },
+      ]); break;
+    }
+    case "prestamo-menu": {
+      const p = datos.prestamos[id];
+      acciones(nombrePrestamo(p), [
+        { label: "Compartir estado de cuenta", icon: I.share, fn: () => compartirEstado(id) },
+        { label: "Editar préstamo", icon: I.edit, fn: () => formPrestamo({ id }) },
+        { label: p.cerrado ? "Reactivar préstamo" : "Archivar préstamo", icon: I.archive, fn: () => archivar(id) },
+        { label: "Eliminar préstamo", icon: I.trash, danger: true, fn: () => borrarPrestamo(id) },
+      ]); break;
+    }
+    case "mov-menu": abrirMenuMov(id); break;
+    case "caja-menu":
+      acciones("Caja", [
+        { label: "Traslado entre cuentas", icon: I.swap, fn: () => formOperacion("traslado") },
+        { label: "Retiro o gasto", icon: I.minus, fn: () => formOperacion("retiro") },
+        { label: "Ingreso", icon: I.plus, fn: () => formOperacion("ingreso") },
+        { label: "Nueva cuenta", icon: I.bank, fn: () => formCuenta(null) },
+      ]); break;
+    case "new-cuenta": formCuenta(null); break;
+    case "op": formOperacion(b.dataset.tipo, null, b.dataset.cuenta); break;
+    case "share-balance": compartirBalance(); break;
+    case "sin-asignar": sinAsignarSheet(); break;
+    case "periodo": {
+      const pid = b.dataset.p;
+      if (pid === "rango") { const per = periodoActual(); guardarPeriodo({ id: "rango", desde: periodoSel.desde || per.desde || HOY.slice(0, 8) + "01", hasta: periodoSel.hasta || per.hasta || HOY }); }
+      else guardarPeriodo({ ...periodoSel, id: pid });
+      render(); $(`[data-act=periodo][data-p="${CSS.escape(pid)}"]`)?.focus({ preventScroll: true }); break;
+    }
+    case "cuenta-menu": {
+      const c = datos.cuentas[id];
+      acciones(c.nombre, [
+        { label: "Editar cuenta", icon: I.edit, fn: () => formCuenta(id) },
+        ...(!c.principal && !c.archivada ? [{ label: "Marcar como principal", icon: I.check, fn: () => D.guardarCuenta({ ...c, principal: true }).then(() => toast(`${c.nombre} es la principal`)).catch(fail) }] : []),
+        { label: c.archivada ? "Reactivar cuenta" : "Archivar cuenta", icon: I.archive, fn: () => archivarCuenta(id) },
+        { label: "Eliminar cuenta", icon: I.trash, danger: true, fn: () => borrarCuenta(id) },
+      ]); break;
+    }
+    case "flujo": {
+      const [tipoRef, rid] = (b.dataset.ref || "").split(":");
+      if (tipoRef === "mov" && datos.movimientos[rid]) abrirMenuMov(rid);
+      else if (tipoRef === "prestamo" && datos.prestamos[rid]) location.hash = "#/prestamo/" + encodeURIComponent(rid);
+      else if (tipoRef === "caja" && datos.caja?.[rid]) {
+        const o = datos.caja[rid];
+        acciones(`${OP_TXT[o.tipo]?.[0] || "Operación"} de ${money(o.valor)} · ${fmtFecha(o.fecha)}`, [
+          { label: "Editar", icon: I.edit, fn: () => formOperacion(o.tipo, rid) },
+          { label: "Eliminar", icon: I.trash, danger: true, fn: () => borrarOperacion(rid) },
+        ]);
+      }
+      break;
+    }
+    case "ins-var": {
+      const t = $("#s-plantilla"); const v = b.dataset.v;
+      const [a, z] = [t.selectionStart ?? t.value.length, t.selectionEnd ?? t.value.length];
+      t.value = t.value.slice(0, a) + v + t.value.slice(z); t.focus(); t.setSelectionRange(a + v.length, a + v.length); previewPlantilla(); break;
+    }
+  }
+});
+document.addEventListener("input", ev => { if (ev.target.id === "s-plantilla") previewPlantilla(); });
+document.addEventListener("change", ev => {
+  const r = ev.target.dataset?.rango; if (!r) return;
+  guardarPeriodo({ ...periodoSel, id: "rango", [r]: ev.target.value || null });
+  render(); $(`[data-rango=${r}]`)?.focus({ preventScroll: true });
+});
+document.addEventListener("submit", async ev => {
+  if (ev.target.id !== "cfg-form") return;
+  ev.preventDefault();
+  const f = ev.target;
+  const dias = Math.max(0, Math.min(30, parseInt(f.diasAviso.value, 10) || 0));
+  const nuevo = { ...cfg(), titulo: f.titulo.value.trim() || "Créditos", prestamista: f.prestamista.value.trim(), diasAviso: dias, plantillaCobro: f.plantillaCobro.value.trim() || CONFIG_DEF.plantillaCobro };
+  try { await D.guardarConfig(nuevo); ultimaVista = ""; render(); toast("Ajustes guardados"); } catch (e) { fail(e); }
+});
+// Re-render al volver a la pestaña (cambia "hoy" si pasó la medianoche → se recarga)
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !DEMO && hoyISO() !== HOY) location.reload(); });
+
+/* ============================================================
+   INICIO
+   ============================================================ */
+render(true);
+D.conectar({
+  demo: DEMO,
+  onDatos: d => {
+    const primera = !datos;
+    datos = { config: {}, deudores: {}, prestamos: {}, movimientos: {}, cuentas: {}, caja: {}, ...d };
+    errorDb = null;
+    render(primera);
+    if (ruta().vista === "ajustes") previewPlantilla();
+  },
+  onError: e => { errorDb = e; render(); },
+  onConexion: o => { online = o; renderConn(); renderBanners(); },
+}).catch(e => { errorDb = { tipo: "conexion", message: e.message || String(e), code: e.code }; render(); });
+window.addEventListener("hashchange", () => { if (ruta().vista === "ajustes") setTimeout(previewPlantilla, 0); });
+</script>
+</body>
+</html>

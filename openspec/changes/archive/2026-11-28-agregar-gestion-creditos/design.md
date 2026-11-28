@@ -13,7 +13,7 @@ js/recordatorios.js "Por cobrar", mensajes de WhatsApp (wa.me)
 tests/motor.test.js Pruebas con `node --test` (sin dependencias)
 ```
 GitHub Pages sirve los módulos sin build. Si se prefiere un solo archivo como en ControlDeCargas,
-al final se pueden incrustar los módulos en `index.html` (tarea opcional 7.4).
+al final se pueden incrustar los módulos en `index.html` (tarea opcional 5.3).
 
 ## 2. Modelo de datos (`creditos/main`)
 ```jsonc
@@ -75,7 +75,11 @@ Si el mes no tiene ese día (p. ej. el 31), se usa el último día del mes. El p
 - Un abono hecho el mismo día del cobro, o antes, ya baja la cuota de ese periodo
   ("al abonar, el interés baja de inmediato").
 - Un abono a mitad de periodo baja la cuota desde el siguiente cobro. El interés ya cobrado de ese
-  periodo no se recalcula (ver Pregunta abierta 1).
+  periodo no se recalcula ni se devuelve (decisión 7.1).
+
+- Si el interés de ese día **ya se había pagado** con la cuota anterior y luego se registra el abono, `excesoPorAbono`
+  detecta lo que sobra y el formulario ofrece: corregir el pago a la cuota nueva (por defecto), dejarlo a favor, o
+  sumarlo al abono (resuelto para que abono + interés = lo entregado).
 
 **Generación.** Se generan periodos mientras `fechaCobro(k) ≤ hoy` y el capital vigente sea mayor que 0.
 También se calcula el **próximo cobro** (el primer periodo con fecha mayor que hoy) para mostrarlo.
@@ -135,11 +139,10 @@ Navegación con barra inferior de 3 pestañas: **Por cobrar** · **Deudores** ·
   `{fecha}`), abierto con `https://wa.me/<telefono>?text=...`.
 - Opcional: botón **Agregar al calendario** que genera un `.ics` con un evento mensual repetido (RRULE).
 
-## 7. Preguntas abiertas
-1. **Abono a mitad de periodo:** con interés anticipado, ¿se devuelve o descuenta del siguiente cobro el
-   interés ya cobrado por los días que faltaban? Por defecto: no se devuelve; la cuota baja desde el siguiente cobro.
-2. ¿El primer interés se cobra el mismo día del desembolso (supuesto actual) o un mes después?
-3. ¿Se necesitan desembolsos adicionales (prestar más sobre el mismo préstamo)? Por ahora: se crea otro préstamo.
+## 7. Decisiones confirmadas
+1. **Abono a mitad de periodo:** el interés ya cobrado no se devuelve ni se descuenta; la cuota baja desde el siguiente cobro.
+2. **Primer cobro:** el mismo día del desembolso (`fechaPrimerCobro = fechaDesembolso`; el formulario no lo pide, solo se puede cambiar en "Opciones avanzadas").
+3. **Desembolsos adicionales:** no se manejan; se crea otro préstamo.
 
 ## 8. Riesgos
 - Datos accesibles con el enlace (igual que en ControlDeCargas). Mitigación: el README lo explica y la ruta de la
