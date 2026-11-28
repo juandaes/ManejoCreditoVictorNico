@@ -218,6 +218,17 @@
   .seg button[aria-checked=true]{background:var(--cell);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
   @media (prefers-color-scheme:dark){ .seg button[aria-checked=true]{background:var(--fill-2)} }
   .preview{margin-top:12px;border-radius:12px;padding:12px 14px;background:var(--accent-tint);font-size:.9375rem;line-height:1.45}
+  /* ---- caja ---- */
+  .pchips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 4px;margin:12px -2px 0;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .pchips::-webkit-scrollbar{display:none}
+  .pchips .qchip{flex:none;white-space:nowrap}
+  .pchips .qchip[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+  .item .amt.neg,.v.neg{color:var(--danger)} .item .amt.pos{color:var(--ok)}
+  .av.cuenta{border-radius:12px}
+  .av svg{width:22px;height:22px}
+  .op-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+  .op-row .btn{padding:10px 6px;font-size:.875rem;min-height:48px;flex-direction:column;gap:2px}
+  .op-row .btn svg{width:20px;height:20px}
   .preview.ok{background:var(--ok-tint)} .preview.danger{background:var(--danger-tint);color:var(--label)}
   .exceso{display:block;margin-top:10px;padding-top:10px;border-top:1px solid var(--sep)}
   .exceso .opt{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
@@ -329,6 +340,7 @@
   <div class="bar">
     <a href="#/" data-tab="cobrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>Por cobrar<span class="badge" id="tab-badge" hidden></span></a>
     <a href="#/deudores" data-tab="deudores"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Deudores</a>
+    <a href="#/caja" data-tab="caja"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3v4a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V5"/><path d="M18 12h.01"/></svg>Caja</a>
     <a href="#/ajustes" data-tab="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Ajustes</a>
   </div>
 </nav>
@@ -342,7 +354,8 @@ import { HOY_DEMO } from "./js/demo.js";
 import * as M from "./js/motor.js";
 import * as D from "./js/datos.js";
 import { agruparCobros, mensajeCobro, enlaceWhatsApp, varsCobro } from "./js/recordatorios.js";
-import { imagenEstadoCuenta, imagenRecibo, compartirImagen, textoEstadoCuenta } from "./js/compartir.js";
+import { imagenEstadoCuenta, imagenRecibo, compartirImagen, textoEstadoCuenta, imagenBalance, textoBalance } from "./js/compartir.js";
+import * as K from "./js/caja.js";
 
 /* ============================================================
    ESTADO
@@ -388,6 +401,11 @@ const I = {
   warn: svg('<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/>'),
   info: svg('<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'),
   wifi: svg('<path d="M1 1l22 22M16.72 11.06A10.94 10.94 0 0 1 19 12.55M5 12.55a10.94 10.94 0 0 1 5.17-2.39M10.71 5.05A16 16 0 0 1 22.58 9M1.42 9a15.91 15.91 0 0 1 4.7-2.88M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/>'),
+  bank: svg('<path d="M3 21h18M4 10h16M5 10v8M9.5 10v8M14.5 10v8M19 10v8M12 3l9 5H3z"/>'),
+  cash: svg('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v.01M18 14v.01"/>'),
+  swap: svg('<path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>'),
+  up: svg('<path d="M12 19V5M5 12l7-7 7 7"/>', 2.5),
+  minus: svg('<path d="M5 12h14"/>', 2.5),
   copy: svg('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'),
 };
 
@@ -444,6 +462,8 @@ function ruta() {
   const [a, b] = h.split("/");
   if (a === "deudores") return { vista: "deudores", tab: "deudores" };
   if (a === "ajustes") return { vista: "ajustes", tab: "ajustes" };
+  if (a === "caja") return { vista: "caja", tab: "caja" };
+  if (a === "cuenta" && b) return { vista: "cuenta", id: decodeURIComponent(b), tab: "caja" };
   if (a === "deudor" && b) return { vista: "deudor", id: decodeURIComponent(b), tab: "deudores" };
   if (a === "prestamo" && b) return { vista: "prestamo", id: decodeURIComponent(b), tab: "deudores" };
   return { vista: "cobrar", tab: "cobrar" };
@@ -465,12 +485,14 @@ function render(cambioRuta = false) {
   const v = $("#view");
   const key = r.vista + ":" + (r.id || "");
   let html = "", titulo = "", top = "";
-  if (!datos) { [titulo, html] = [ { cobrar: "Por cobrar", deudores: "Deudores", ajustes: "Ajustes" }[r.vista] || "", skeleton() ]; }
+  if (!datos) { [titulo, html] = [ { cobrar: "Por cobrar", deudores: "Deudores", caja: "Caja", ajustes: "Ajustes" }[r.vista] || "", skeleton() ]; }
   else if (r.vista === "cobrar") ({ titulo, html, top } = vistaCobrar());
   else if (r.vista === "deudores") ({ titulo, html, top } = vistaDeudores());
   else if (r.vista === "ajustes") ({ titulo, html, top } = vistaAjustes());
   else if (r.vista === "deudor") ({ titulo, html, top } = vistaDeudor(r.id));
   else if (r.vista === "prestamo") ({ titulo, html, top } = vistaPrestamo(r.id));
+  else if (r.vista === "caja") ({ titulo, html, top } = vistaCaja());
+  else if (r.vista === "cuenta") ({ titulo, html, top } = vistaCuenta(r.id));
   // Conserva lo que el usuario está escribiendo en Ajustes
   const keepForm = key === ultimaVista && r.vista === "ajustes" && $("#cfg-form");
   if (!keepForm) {
@@ -482,7 +504,7 @@ function render(cambioRuta = false) {
     if (cambioRuta && key !== ultimaVista) scrollTo(0, 0); else scrollTo(0, sy);
   }
   if (cambioRuta && key !== ultimaVista) $("#view-title").focus?.({ preventScroll: true });
-  document.body.classList.toggle("detalle", r.vista === "deudor" || r.vista === "prestamo");
+  document.body.classList.toggle("detalle", r.vista === "deudor" || r.vista === "prestamo" || r.vista === "cuenta");
   ultimaVista = key;
   actualizarContador();
 }
@@ -703,6 +725,166 @@ function vistaPrestamo(id) {
 
 function noEncontrado(msg, fb, top) {
   return { titulo: "No encontrado", top, html: `<div class="card" style="margin-top:12px"><div class="empty-state"><div class="eic">${I.info}</div><h3>${esc(msg)}</h3><p>Puede que se haya eliminado.</p><a class="btn" href="${fb}">Volver</a></div></div>` };
+}
+
+/* ---------- CAJA ---------- */
+const LS_PERIODO = "mc-periodo";
+let periodoSel = (() => { try { return JSON.parse(localStorage.getItem(LS_PERIODO)) || { id: "mes" }; } catch { return { id: "mes" }; } })();
+function guardarPeriodo(p) { periodoSel = p; try { localStorage.setItem(LS_PERIODO, JSON.stringify(p)); } catch {} }
+function periodoActual() {
+  let pre = [];
+  try { pre = K.periodosPredefinidos(HOY); } catch (e) { console.error(e); }
+  if (periodoSel.id === "rango") {
+    const desde = periodoSel.desde || null, hasta = periodoSel.hasta || null;
+    let etiqueta = "Rango"; try { etiqueta = K.etiquetaPeriodo(desde, hasta); } catch {}
+    return { id: "rango", desde, hasta, etiqueta, pre };
+  }
+  const p = pre.find(x => x.id === periodoSel.id) || pre[0] || { id: "todo", desde: null, hasta: null, etiqueta: "Todo" };
+  let etiqueta = p.etiqueta; try { etiqueta = K.etiquetaPeriodo(p.desde, p.hasta); } catch {}
+  return { ...p, etiquetaChip: p.etiqueta, etiqueta, pre };
+}
+function balanceActual() {
+  const per = periodoActual();
+  let b = null, error = null;
+  try { b = K.balanceCaja(datos, per.desde, per.hasta); } catch (e) { error = e; console.error("balanceCaja", e); }
+  return { per, b, error };
+}
+const cuentasActivas = () => Object.values(datos.cuentas || {}).filter(c => !c.archivada)
+  .sort((a, b) => (b.principal ? 1 : 0) - (a.principal ? 1 : 0) || a.nombre.localeCompare(b.nombre, "es"));
+const nombreCuenta = id => datos.cuentas?.[id]?.nombre || "";
+const iconoCuenta = c => c?.tipo === "efectivo" ? I.cash : I.bank;
+const signo = v => (v < 0 ? "−" : "+") + money(Math.abs(v));
+/** <option>s de cuentas activas (+ la seleccionada aunque esté archivada) */
+function opcionesCuentas(sel, { vacio = "Sin asignar", nueva = true, excluir = null } = {}) {
+  const lista = cuentasActivas().filter(c => c.id !== excluir);
+  const actual = sel && datos.cuentas?.[sel];
+  if (actual && actual.archivada && actual.id !== excluir) lista.push(actual);
+  return (vacio != null ? `<option value="" ${!sel ? "selected" : ""}>${esc(vacio)}</option>` : "")
+    + lista.map(c => `<option value="${esc(c.id)}" ${c.id === sel ? "selected" : ""}>${esc(c.nombre)}${c.archivada ? " (archivada)" : ""}</option>`).join("")
+    + (nueva ? `<option value="__nueva">+ Nueva cuenta…</option>` : "");
+}
+/** Select de cuenta con la opción "+ Nueva cuenta…" que abre el formulario y luego la selecciona. */
+function bindSelectCuenta(sel, onChange) {
+  let previo = sel.value;
+  sel.addEventListener("change", () => {
+    if (sel.value !== "__nueva") { previo = sel.value; onChange?.(); return; }
+    sel.value = previo;
+    formCuenta(null, nid => {
+      const c = datos.cuentas?.[nid];
+      const o = new Option(c?.nombre || "Nueva cuenta", nid, true, true);
+      sel.add(o, sel.options.length - 1); sel.value = nid; previo = nid; onChange?.();
+    });
+  });
+}
+function chipsPeriodo(per) {
+  const chips = per.pre.map(p => `<button type="button" class="qchip" data-act="periodo" data-p="${esc(p.id)}" aria-pressed="${per.id === p.id}">${esc(p.etiqueta)}</button>`).join("")
+    + `<button type="button" class="qchip" data-act="periodo" data-p="rango" aria-pressed="${per.id === "rango"}">Rango…</button>`;
+  let h = `<div class="pchips" role="group" aria-label="Periodo">${chips}</div>`;
+  if (per.id === "rango") h += `<div class="card" style="margin-top:8px">
+    <div class="frow"><label for="r-desde">Desde</label><input id="r-desde" type="date" data-rango="desde" value="${esc(per.desde || "")}"></div>
+    <div class="frow"><label for="r-hasta">Hasta</label><input id="r-hasta" type="date" data-rango="hasta" value="${esc(per.hasta || "")}"></div></div>`;
+  return h;
+}
+function vistaCaja() {
+  const titulo = "Caja";
+  const top = `<span></span><div class="nav-actions"><button class="icon-btn" data-act="caja-menu" aria-label="Nueva cuenta u operación" title="Nueva cuenta u operación">${I.plus}</button></div>`;
+  const cuentas = Object.values(datos.cuentas || {});
+  const { per, b, error } = balanceActual();
+  let h = chipsPeriodo(per);
+  if (error || !b) return { titulo, top, html: h + `<div class="banner danger" style="margin-top:12px">${I.warn}<div>No se pudo calcular el balance${error ? ": " + esc(error.message) : ""}.</div></div>` };
+  const t = b.totales;
+  h += `<div class="stats">
+    <div class="stat wide"><div class="l">Recaudado · ${esc(per.etiqueta)}</div><div class="v num">${money(t.recaudado)}</div>
+      <div class="s">Intereses <b class="num">${money(t.interes)}</b> · Capital <b class="num">${money(t.capital)}</b></div></div>
+    <div class="stat"><div class="l">Saldo en cuentas</div><div class="v num ${t.saldo < 0 ? "neg" : ""}">${money(t.saldo)}</div></div>
+    <div class="stat"><div class="l">Salidas del periodo</div><div class="v num">${money((t.desembolsos || 0) + (t.retiros || 0))}</div></div>
+  </div>`;
+  if (!cuentas.length) {
+    h += `<div class="card" style="margin-top:16px"><div class="empty-state"><div class="eic">${I.bank}</div>
+      <h3>¿Dónde guardas el dinero?</h3><p>Crea tus cuentas (banco o efectivo) para saber dónde queda cada pago y ver el saldo de cada una.</p>
+      <button class="btn" data-act="new-cuenta">${I.plus}Crear cuenta</button></div></div>`;
+  } else {
+    h += `<div class="op-row">
+      <button class="btn ghost" data-act="op" data-tipo="traslado">${I.swap}Traslado</button>
+      <button class="btn ghost" data-act="op" data-tipo="retiro">${I.minus}Retiro</button>
+      <button class="btn ghost" data-act="op" data-tipo="ingreso">${I.plus}Ingreso</button></div>`;
+    const filas = b.cuentas.map(bc => {
+      const c = bc.cuenta;
+      const ent = Object.values(bc.entradas || {}).reduce((s, v) => s + (v || 0), 0);
+      const sal = Object.values(bc.salidas || {}).reduce((s, v) => s + (v || 0), 0);
+      const mov = ent || sal ? `<span class="num" style="color:var(--ok)">+${money(ent)}</span> · <span class="num">−${money(sal)}</span>` : "Sin movimientos en el periodo";
+      return `<a class="item has-av" href="#/cuenta/${encodeURIComponent(c.id)}">
+        <span class="av cuenta ${c.tipo === "efectivo" ? "ok" : ""}" aria-hidden="true">${iconoCuenta(c)}</span>
+        <span class="main"><span class="t1">${esc(c.nombre)} ${c.principal ? '<span class="chip accent">Principal</span>' : ""}${c.archivada ? '<span class="chip neutral">Archivada</span>' : ""}</span>
+          <span class="t2">${mov}</span></span>
+        <span class="amt num ${bc.saldoFinal < 0 ? "neg" : ""}">${money(bc.saldoFinal)}<small>saldo</small></span>${I.chev.replace("<svg", '<svg class="chev"')}</a>`;
+    }).join("");
+    h += `<h2 class="grp-h"><span>Cuentas</span><span class="num">${money(t.saldo)}</span></h2><div class="card">${filas}</div>`;
+  }
+  const sa = b.sinAsignar;
+  if (sa && sa.n) {
+    h += `<h2 class="grp-h warn"><span>Sin asignar</span><span class="num">${money(sa.interes + sa.capital)}</span></h2>
+      <div class="card"><button type="button" class="item has-av" data-act="sin-asignar">
+        <span class="av warn" aria-hidden="true">${I.alert}</span>
+        <span class="main"><span class="t1">${plural(sa.n, "pago")} sin cuenta</span><span class="t2">Intereses ${money(sa.interes)} · Capital ${money(sa.capital)} · toca para asignarlos</span></span>
+        ${I.chev.replace("<svg", '<svg class="chev"')}</button></div>`;
+  }
+  h += `<button class="btn ok block" data-act="share-balance" style="margin-top:16px">${I.share}Compartir balance</button>`;
+  if (cuentas.length) h += `<button class="btn ghost block" data-act="new-cuenta">${I.plus}Nueva cuenta</button>`;
+  return { titulo, top, html: h };
+}
+const FLUJO_UI = {
+  "interes": { icon: "coin", cls: "ok", txt: "Interés" },
+  "capital": { icon: "down", cls: "accent", txt: "Abono a capital" },
+  "desembolso": { icon: "up", cls: "danger", txt: "Desembolso" },
+  "ingreso": { icon: "plus", cls: "ok", txt: "Ingreso" },
+  "retiro": { icon: "minus", cls: "danger", txt: "Retiro" },
+  "traslado-entrada": { icon: "swap", cls: "accent", txt: "Traslado recibido" },
+  "traslado-salida": { icon: "swap", cls: "warn", txt: "Traslado enviado" },
+  "saldo-inicial": { icon: "info", cls: "", txt: "Saldo inicial" },
+};
+function vistaCuenta(id) {
+  const c = datos.cuentas?.[id];
+  const top = `<button class="back" data-act="back" data-fb="#/caja">${I.back}Caja</button>`;
+  if (!c) return noEncontrado("Esta cuenta ya no existe.", "#/caja", top);
+  const topR = `${top}<div class="nav-actions"><button class="icon-btn" data-act="cuenta-menu" data-id="${esc(id)}" aria-label="Opciones de ${esc(c.nombre)}">${I.more}</button></div>`;
+  const { per, b, error } = balanceActual();
+  let h = chipsPeriodo(per);
+  const bc = b?.cuentas.find(x => x.cuenta.id === id);
+  if (error || !bc) {
+    // Puede no estar en el balance (archivada sin flujos): mostrar al menos el saldo actual
+    let saldo = null; try { saldo = K.saldoCuenta(datos, id, HOY); } catch {}
+    h += `<div class="card" style="margin-top:12px"><div class="hero"><div class="l"><span>${esc(c.tipo === "efectivo" ? "Efectivo" : "Banco")}${c.detalle ? " · " + esc(c.detalle) : ""}</span></div>
+      <div class="amount num">${saldo == null ? "—" : money(saldo)}</div><div class="sub">${error ? "No se pudo calcular el balance." : "Sin movimientos en el periodo."}</div></div></div>`;
+    return { titulo: c.nombre, top: topR, html: h };
+  }
+  const ent = bc.entradas, sal = bc.salidas;
+  const totEnt = Object.values(ent).reduce((s, v) => s + (v || 0), 0), totSal = Object.values(sal).reduce((s, v) => s + (v || 0), 0);
+  h += `<div class="card" style="margin-top:12px">
+    <div class="hero"><div class="l"><span>Saldo al ${per.hasta && per.hasta < HOY ? fmtFechaCorta(per.hasta) : "día"}</span>${c.archivada ? '<span class="chip neutral">Archivada</span>' : c.principal ? '<span class="chip accent">Principal</span>' : ""}</div>
+      <div class="amount num ${bc.saldoFinal < 0 ? "neg" : ""}" style="${bc.saldoFinal < 0 ? "color:var(--danger)" : ""}">${money(bc.saldoFinal)}</div>
+      <div class="sub">${c.tipo === "efectivo" ? "Efectivo" : "Banco"}${c.detalle ? " · " + esc(c.detalle) : ""} · ${esc(per.etiqueta)}</div></div>
+    <div class="kv">
+      <div><div class="k">Saldo anterior</div><div class="v num">${money(bc.saldoAnterior)}</div><div class="s">al inicio del periodo</div></div>
+      <div><div class="k">Entradas</div><div class="v num ok">+${money(totEnt)}</div><div class="s">interés ${money(ent.interes || 0)} · capital ${money(ent.capital || 0)}</div></div>
+      <div><div class="k">Salidas</div><div class="v num">−${money(totSal)}</div><div class="s">${sal.desembolsos ? `préstamos ${money(sal.desembolsos)}` : `retiros ${money(sal.retiros || 0)}`}</div></div>
+      <div><div class="k">Traslados</div><div class="v num">${signo((ent.trasladosEntrada || 0) - (sal.trasladosSalida || 0))}</div><div class="s">entre cuentas</div></div>
+    </div>
+    ${c.archivada ? "" : `<div class="hero-acts"><button class="btn" data-act="op" data-tipo="traslado" data-cuenta="${esc(id)}">${I.swap}Traslado</button>
+      <button class="icon-btn" data-act="op" data-tipo="retiro" data-cuenta="${esc(id)}" aria-label="Retiro" title="Retiro">${I.minus}</button>
+      <button class="icon-btn" data-act="op" data-tipo="ingreso" data-cuenta="${esc(id)}" aria-label="Ingreso" title="Ingreso">${I.plus}</button></div>`}</div>`;
+  const filas = (bc.flujos || []).map(f => {
+    const u = FLUJO_UI[f.tipo] || FLUJO_UI["saldo-inicial"];
+    const clickable = /^(mov|caja|prestamo):/.test(f.ref || "");
+    const tag = clickable ? `button type="button" data-act="flujo" data-ref="${esc(f.ref)}"` : "div";
+    return `<${tag} class="item has-av">
+      <span class="av cuenta ${u.cls}" aria-hidden="true">${I[u.icon]}</span>
+      <span class="main"><span class="t1">${esc(f.descripcion || u.txt)}</span><span class="t2">${u.txt} · ${fmtFechaCorta(f.fecha)}</span></span>
+      <span class="amt num ${f.valor < 0 ? "" : "pos"}">${signo(f.valor)}</span></${clickable ? "button" : "div"}>`;
+  }).join("");
+  h += `<h2 class="grp-h"><span>Movimientos</span><span class="num">${plural((bc.flujos || []).length, "movimiento")}</span></h2>`;
+  h += filas ? `<div class="card">${filas}</div>` : `<div class="card"><div class="empty-state"><div class="eic">${iconoCuenta(c)}</div><h3>Sin movimientos</h3><p>No hay entradas ni salidas en ${esc(per.etiqueta.toLowerCase())}.</p></div></div>`;
+  return { titulo: c.nombre, top: topR, html: h };
 }
 
 /* ---------- AJUSTES ---------- */
@@ -1285,7 +1467,7 @@ D.conectar({
   demo: DEMO,
   onDatos: d => {
     const primera = !datos;
-    datos = { config: {}, deudores: {}, prestamos: {}, movimientos: {}, ...d };
+    datos = { config: {}, deudores: {}, prestamos: {}, movimientos: {}, cuentas: {}, caja: {}, ...d };
     errorDb = null;
     render(primera);
     if (ruta().vista === "ajustes") previewPlantilla();
