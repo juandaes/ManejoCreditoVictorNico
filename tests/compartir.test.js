@@ -20,8 +20,8 @@ test("textoBalance: resumen de marzo para WhatsApp", () => {
   const t = textoBalance({ balance: BALANCE_MARZO, etiqueta: "Marzo 2026", config: { prestamista: "Juan" }, hoy: "2026-03-20" });
   assert.match(t, /^\*Balance de recaudo\* — Marzo 2026/);
   assert.ok(t.includes("Recaudado: *$ 120.000*"));
-  assert.ok(t.includes("• Bancolombia ahorros (Banco): *$ 9.420.000* (+$ 400.000 / −$ 300.000)"));
-  assert.ok(t.includes("• Efectivo casa (Efectivo): *$ 920.000*"));
+  assert.ok(t.includes("• Bancolombia ahorros · Cta. ahorros ****1234 (Banco): *$ 9.420.000* (+$ 400.000 / −$ 300.000)"));
+  assert.ok(t.includes("• Efectivo casa · Caja fuerte (Efectivo): *$ 920.000*"));
   assert.ok(t.includes("Total en cuentas: *$ 10.340.000*"));
   assert.ok(t.includes("Salidas del periodo: retiros y gastos $ 300.000"));
   assert.ok(!t.includes("Sin asignar"));

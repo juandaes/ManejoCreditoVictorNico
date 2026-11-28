@@ -18,3 +18,5 @@ export const parseMoney = s => { const d = String(s ?? "").replace(/\D/g, ""); r
 /** 2.5 → "2,5 %" */
 export const fmtTasa = t => `${String(t).replace(".", ",")} %`;
 export const escapeHtml = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+/** Nombre visible de una cuenta: "Bancolombia · Ahorros ****1234" (el detalle distingue cuentas del mismo banco). */
+export const etiquetaCuenta = c => (!c ? "" : c.detalle ? `${c.nombre} · ${c.detalle}` : c.nombre || "");

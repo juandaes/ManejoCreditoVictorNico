@@ -37,9 +37,9 @@ describe("balanceCaja con datos de ejemplo", () => {
       ["2026-03-01", "traslado-entrada", 400000, "caja:o1"],
     ]);
     assert.equal(c1.flujos[0].descripcion, "Gastos");
-    assert.equal(c1.flujos[1].descripcion, "Traslado desde Efectivo casa · Consignación");
+    assert.equal(c1.flujos[1].descripcion, "Traslado desde Efectivo casa · Caja fuerte · Consignación");
     assert.equal(c2.flujos[0].descripcion, "Interés · Victor · Préstamo carro");
-    assert.equal(c2.flujos[1].descripcion, "Traslado a Bancolombia ahorros · Consignación");
+    assert.equal(c2.flujos[1].descripcion, "Traslado a Bancolombia ahorros · Cta. ahorros ****1234 · Consignación");
   });
 
   test("todo el historial", () => {
@@ -128,7 +128,9 @@ describe("validaciones", () => {
   test("validarCuenta", () => {
     assert.deepEqual(validarCuenta(ok, DEMO.cuentas), {});
     assert.ok(validarCuenta({ ...ok, nombre: "  " }, DEMO.cuentas).nombre);
-    assert.ok(validarCuenta({ ...ok, nombre: "bancolombia AHORROS" }, DEMO.cuentas).nombre, "duplicado sin distinguir mayúsculas");
+    assert.ok(validarCuenta({ ...ok, nombre: "bancolombia AHORROS", detalle: "cta. AHORROS ****1234" }, DEMO.cuentas).detalle, "duplicado (banco + número) sin distinguir mayúsculas");
+    assert.deepEqual(validarCuenta({ ...ok, nombre: "Bancolombia ahorros", detalle: "Nómina" }, DEMO.cuentas), {}, "mismo banco con otro número o alias sí se permite");
+    assert.ok(validarCuenta({ ...ok, nombre: "Bancolombia ahorros", detalle: "" }, { x: { id: "x", nombre: "Bancolombia ahorros", tipo: "banco" } }).detalle, "mismo banco sin detalle pide diferenciarla");
     assert.deepEqual(validarCuenta({ ...DEMO.cuentas.c1 }, DEMO.cuentas), {}, "editar la misma cuenta no es duplicado");
     const d = copia(); d.cuentas.c2.archivada = true;
     assert.deepEqual(validarCuenta({ ...ok, nombre: "Efectivo casa" }, d.cuentas), {}, "nombre de una archivada se puede reutilizar");
@@ -153,7 +155,7 @@ describe("validaciones", () => {
     const saldo = saldoCuenta(DEMO, "c2", "2026-03-15");
     const r = validarOperacion({ tipo: "retiro", fecha: "2026-03-15", valor: saldo + 1000, cuentaId: "c2" }, DEMO);
     assert.deepEqual(r.errores, {});
-    assert.match(r.advertencia, /Efectivo casa quedará con saldo negativo/);
+    assert.match(r.advertencia, /Efectivo casa · Caja fuerte quedará con saldo negativo/);
     assert.match(r.advertencia, /1\.000/);
     assert.equal(validarOperacion({ tipo: "retiro", fecha: "2026-03-15", valor: saldo, cuentaId: "c2" }, DEMO).advertencia, null);
     assert.equal(validarOperacion({ tipo: "ingreso", fecha: "2026-03-15", valor: 99999999, cuentaId: "c2" }, DEMO).advertencia, null);

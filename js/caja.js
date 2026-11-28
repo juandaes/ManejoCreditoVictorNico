@@ -1,6 +1,6 @@
 // Motor de caja PURO (sin DOM ni Firebase). Ver openspec/changes/agregar-caja-recaudo/design.md.
 import { esFechaValida } from "./motor.js";
-import { money, fmtFechaCorta } from "./formato.js";
+import { money, fmtFechaCorta, etiquetaCuenta } from "./formato.js";
 /** @typedef {import('./tipos.js').Datos} Datos */
 
 /**
@@ -53,7 +53,7 @@ function quien(datos, prestamoId) {
  */
 function todosLosFlujos(datos) {
   const out = [];
-  const nombreCuenta = id => datos?.cuentas?.[id]?.nombre || "cuenta eliminada";
+  const nombreCuenta = id => etiquetaCuenta(datos?.cuentas?.[id]) || "cuenta eliminada";
   for (const c of lista(datos?.cuentas)) {
     if (ent(c.saldoInicial) !== 0 && c.fechaSaldoInicial) {
       out.push({ cuentaId: c.id, fecha: c.fechaSaldoInicial, valor: ent(c.saldoInicial), tipo: "saldo-inicial",
@@ -128,7 +128,7 @@ export function balanceCaja(datos, desde, hasta) {
   // Archivadas al final; entre las activas, la principal primero.
   cuentas.sort((a, b) => (!!a.cuenta.archivada - !!b.cuenta.archivada)
     || (!!b.cuenta.principal - !!a.cuenta.principal)
-    || String(a.cuenta.nombre || "").localeCompare(String(b.cuenta.nombre || ""), "es"));
+    || etiquetaCuenta(a.cuenta).localeCompare(etiquetaCuenta(b.cuenta), "es"));
 
   const sinAsignar = { interes: 0, capital: 0, n: 0, movimientos: [] };
   let interes = 0, capital = 0;
@@ -184,11 +184,14 @@ export function etiquetaPeriodo(desde, hasta) {
 export function validarCuenta(cuenta, cuentas) {
   const e = {}, c = cuenta || {};
   const nombre = String(c.nombre || "").trim();
-  if (!nombre) e.nombre = "Escribe el nombre de la cuenta.";
+  if (!nombre) e.nombre = c.tipo === "banco" ? "Escribe el banco o entidad." : "Escribe el nombre de la cuenta.";
   else {
-    const norm = s => String(s || "").trim().toLocaleLowerCase("es");
-    const dup = lista(cuentas).some(o => o.id !== c.id && !o.archivada && norm(o.nombre) === norm(nombre));
-    if (dup) e.nombre = "Ya hay una cuenta activa con ese nombre.";
+    // Puede haber varias cuentas del mismo banco: lo que no se puede repetir es banco + número/alias.
+    const norm = s => String(s || "").trim().toLocaleLowerCase("es").replace(/\s+/g, " ");
+    const dup = lista(cuentas).some(o => o.id !== c.id && !o.archivada && norm(o.nombre) === norm(nombre) && norm(o.detalle) === norm(c.detalle));
+    if (dup) e.detalle = c.detalle?.trim()
+      ? "Ya hay una cuenta activa con ese banco y ese número o alias."
+      : "Ya hay una cuenta activa con ese nombre. Escribe el número o alias para diferenciarla.";
   }
   if (c.tipo !== "banco" && c.tipo !== "efectivo") e.tipo = "Elige si es banco o efectivo.";
   const si = c.saldoInicial ?? 0;
@@ -218,7 +221,7 @@ export function validarOperacion(op, datos) {
     const fechas = [...new Set([o.fecha, ...todosLosFlujos(conEsta).filter(f => f.cuentaId === o.cuentaId && f.fecha > o.fecha).map(f => f.fecha)])].sort();
     for (const f of fechas) {
       const saldo = saldoCuenta(conEsta, o.cuentaId, f);
-      if (saldo < 0) { advertencia = `${datos.cuentas[o.cuentaId].nombre} quedará con saldo negativo (−${money(-saldo)}) el ${fmtFechaCorta(f)}.`; break; }
+      if (saldo < 0) { advertencia = `${etiquetaCuenta(datos.cuentas[o.cuentaId])} quedará con saldo negativo (−${money(-saldo)}) el ${fmtFechaCorta(f)}.`; break; }
     }
   }
   return { errores: e, advertencia };

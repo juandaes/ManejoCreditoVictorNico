@@ -361,7 +361,7 @@
 <div id="toast" class="toast" role="status" aria-live="polite"><span class="msg"></span></div>
 
 <script type="module">
-import { money, fmtFecha, fmtFechaCorta, fmtMes, hoyISO, parseMoney, fmtTasa, escapeHtml as esc } from "./js/formato.js";
+import { money, fmtFecha, fmtFechaCorta, fmtMes, hoyISO, parseMoney, fmtTasa, escapeHtml as esc, etiquetaCuenta } from "./js/formato.js";
 import { HOY_DEMO } from "./js/demo.js";
 import * as M from "./js/motor.js";
 import * as D from "./js/datos.js";
@@ -765,7 +765,7 @@ function balanceActual() {
 }
 const cuentasActivas = () => Object.values(datos.cuentas || {}).filter(c => !c.archivada)
   .sort((a, b) => (b.principal ? 1 : 0) - (a.principal ? 1 : 0) || a.nombre.localeCompare(b.nombre, "es"));
-const nombreCuenta = id => datos.cuentas?.[id]?.nombre || "";
+const nombreCuenta = id => etiquetaCuenta(datos.cuentas?.[id]);
 const iconoCuenta = c => c?.tipo === "efectivo" ? I.cash : I.bank;
 const signo = v => (v < 0 ? "−" : "+") + money(Math.abs(v));
 const saldoTxt = v => (v < 0 ? "−" : "") + money(Math.abs(v || 0));
@@ -775,7 +775,7 @@ function opcionesCuentas(sel, { vacio = "Sin asignar", nueva = true, excluir = n
   const actual = sel && datos.cuentas?.[sel];
   if (actual && actual.archivada && actual.id !== excluir) lista.push(actual);
   return (vacio != null ? `<option value="" ${!sel ? "selected" : ""}>${esc(vacio)}</option>` : "")
-    + lista.map(c => `<option value="${esc(c.id)}" ${c.id === sel ? "selected" : ""}>${esc(c.nombre)}${c.archivada ? " (archivada)" : ""}</option>`).join("")
+    + lista.map(c => `<option value="${esc(c.id)}" ${c.id === sel ? "selected" : ""}>${esc(etiquetaCuenta(c))}${c.archivada ? " (archivada)" : ""}</option>`).join("")
     + (nueva ? `<option value="__nueva">+ Nueva cuenta…</option>` : "");
 }
 /** Select de cuenta con la opción "+ Nueva cuenta…" que abre el formulario y luego la selecciona. */
@@ -786,7 +786,7 @@ function bindSelectCuenta(sel, onChange) {
     sel.value = previo;
     formCuenta(null, nid => {
       const c = datos.cuentas?.[nid];
-      const o = new Option(c?.nombre || "Nueva cuenta", nid, true, true);
+      const o = new Option(etiquetaCuenta(c) || "Nueva cuenta", nid, true, true);
       sel.add(o, sel.options.length - 1); sel.value = nid; previo = nid; onChange?.();
     });
   });
@@ -833,9 +833,9 @@ function vistaCaja() {
       const sal = Object.values(bc.salidas || {}).reduce((s, v) => s + (v || 0), 0);
       const mov = ent || sal ? [ent ? `Entró ${money(ent)}` : "", sal ? `Salió ${money(sal)}` : ""].filter(Boolean).join(" · ") : "Sin movimientos en el periodo";
       const estado = c.archivada ? "Archivada · " : "";
-      return `<a class="item has-av fcuenta" href="#/cuenta/${encodeURIComponent(c.id)}" aria-label="${esc(c.nombre)}${c.principal ? ", principal" : ""}${c.archivada ? ", archivada" : ""}: saldo ${saldoTxt(bc.saldoFinal)}. ${esc(mov)}">
+      return `<a class="item has-av fcuenta" href="#/cuenta/${encodeURIComponent(c.id)}" aria-label="${esc(etiquetaCuenta(c))}${c.principal ? ", principal" : ""}${c.archivada ? ", archivada" : ""}: saldo ${saldoTxt(bc.saldoFinal)}. ${esc(mov)}">
         <span class="av cuenta ${c.tipo === "efectivo" ? "ok" : ""}" aria-hidden="true">${iconoCuenta(c)}${c.principal && !c.archivada ? '<span class="star" title="Principal">★</span>' : ""}</span>
-        <span class="main"><span class="t1"><span class="nm">${esc(c.nombre)}</span><span class="amt num ${bc.saldoFinal < 0 ? "neg" : ""}">${saldoTxt(bc.saldoFinal)}</span></span>
+        <span class="main"><span class="t1"><span class="nm">${esc(etiquetaCuenta(c))}</span><span class="amt num ${bc.saldoFinal < 0 ? "neg" : ""}">${saldoTxt(bc.saldoFinal)}</span></span>
           <span class="t2">${estado}${mov}</span></span>${I.chev.replace("<svg", '<svg class="chev"')}</a>`;
     }).join("");
     h += `<h2 class="grp-h"><span>Cuentas · ${esc(lblSaldo.toLowerCase())}</span><span class="num">${saldoTxt(t.saldo)}</span></h2><div class="card">${filas}</div>`;
@@ -866,7 +866,7 @@ function vistaCuenta(id) {
   const c = datos.cuentas?.[id];
   const top = `<button class="back" data-act="back" data-fb="#/caja">${I.back}Caja</button>`;
   if (!c) return noEncontrado("Esta cuenta ya no existe.", "#/caja", top);
-  const topR = `${top}<div class="nav-actions"><button class="icon-btn" data-act="cuenta-menu" data-id="${esc(id)}" aria-label="Opciones de ${esc(c.nombre)}">${I.more}</button></div>`;
+  const topR = `${top}<div class="nav-actions"><button class="icon-btn" data-act="cuenta-menu" data-id="${esc(id)}" aria-label="Opciones de ${esc(etiquetaCuenta(c))}">${I.more}</button></div>`;
   const { per, b, error } = balanceActual();
   let h = chipsPeriodo(per);
   const bc = b?.cuentas.find(x => x.cuenta.id === id);
@@ -1363,7 +1363,7 @@ function formCuenta(id, alGuardar) {
   const c = id ? datos.cuentas?.[id] : null;
   let tipo = c?.tipo || "banco";
   const titulo = c ? "Editar cuenta" : "Nueva cuenta";
-  const ph = { banco: ["Ej.: Bancolombia ahorros", "Ej.: Ahorros ****1234"], efectivo: ["Ej.: Efectivo casa", "Ej.: Caja fuerte"] };
+  const ph = { banco: ["Ej.: Bancolombia", "Ej.: Ahorros ****1234 o Nómina"], efectivo: ["Ej.: Efectivo", "Ej.: Caja fuerte casa"] };
   // Por defecto el saldo inicial se toma desde el movimiento más antiguo de la app (para no dejar pagos anteriores fuera).
   const fechas = [...Object.values(datos.movimientos || {}).map(m => m.fecha), ...Object.values(datos.prestamos || {}).map(x => x.fechaDesembolso),
     ...Object.values(datos.caja || {}).map(o => o.fecha)].filter(Boolean).sort();
@@ -1375,7 +1375,7 @@ function formCuenta(id, alGuardar) {
         <button type="button" role="radio" data-tipo-c="banco">${"Banco"}</button>
         <button type="button" role="radio" data-tipo-c="efectivo">Efectivo</button></div>
       <div class="card" style="margin-top:12px">
-        <div class="frow"><label for="c-nombre">Nombre</label><input id="c-nombre" name="nombre" value="${esc(c?.nombre || "")}" autocomplete="off" autofocus></div>
+        <div class="frow"><label for="c-nombre" id="c-nombre-l">Banco</label><input id="c-nombre" name="nombre" value="${esc(c?.nombre || "")}" autocomplete="off" autofocus></div>
         <div class="frow"><label for="c-detalle" id="c-detalle-l">Detalle</label><input id="c-detalle" name="detalle" value="${esc(c?.detalle || "")}" autocomplete="off"></div>
       </div>
       <div class="card" style="margin-top:16px">
@@ -1391,7 +1391,8 @@ function formCuenta(id, alGuardar) {
         tipo = t;
         $$("[data-tipo-c]", el).forEach(b => b.setAttribute("aria-checked", b.dataset.tipoC === t));
         f.nombre.placeholder = ph[t][0]; f.detalle.placeholder = ph[t][1];
-        $("#c-detalle-l", el).textContent = t === "efectivo" ? "Lugar" : "Detalle";
+        $("#c-nombre-l", el).textContent = t === "efectivo" ? "Nombre" : "Banco";
+        $("#c-detalle-l", el).textContent = t === "efectivo" ? "Lugar" : "Número o alias";
       };
       $$("[data-tipo-c]", el).forEach(b => b.addEventListener("click", () => setTipo(b.dataset.tipoC)));
       setTipo(tipo);
@@ -1404,7 +1405,7 @@ function formCuenta(id, alGuardar) {
         let err = {};
         try { err = K.validarCuenta(nueva, Object.values(datos.cuentas || {})); } catch (e) { console.error(e); }
         if (Object.keys(err).length) return marcarErrores(f, err);
-        try { const nid = await D.guardarCuenta(nueva); closeSheet(s); toast(c ? "Cuenta actualizada" : `${nueva.nombre} creada`); alGuardar?.(nid); } catch (e) { fail(e); }
+        try { const nid = await D.guardarCuenta(nueva); closeSheet(s); toast(c ? "Cuenta actualizada" : `${etiquetaCuenta(nueva)} creada`); alGuardar?.(nid); } catch (e) { fail(e); }
       });
     } });
 }
@@ -1444,7 +1445,7 @@ function formOperacion(tipo, opId, cuentaPre) {
       const refrescar = () => {
         confirmado = false; save.textContent = op ? "Guardar cambios" : "Guardar"; prev.hidden = true;
         const cid = f.cuentaId.value;
-        try { hint.textContent = cid && datos.cuentas[cid] ? `Saldo de ${datos.cuentas[cid].nombre}: ${money(K.saldoCuenta(datos, cid, f.fecha.value || HOY))}` : ""; } catch { hint.textContent = ""; }
+        try { hint.textContent = cid && datos.cuentas[cid] ? `Saldo de ${etiquetaCuenta(datos.cuentas[cid])}: ${money(K.saldoCuenta(datos, cid, f.fecha.value || HOY))}` : ""; } catch { hint.textContent = ""; }
       };
       bindMoney(f.valor, refrescar);
       bindSelectCuenta(f.cuentaId, refrescar);
@@ -1596,11 +1597,11 @@ async function borrarCuenta(id) {
   const c = datos.cuentas[id];
   let enUso = true; try { enUso = K.cuentaEnUso(datos, id); } catch (e) { console.error(e); }
   if (enUso) {
-    const ok = await confirmar({ titulo: `${c.nombre} tiene movimientos`, texto: "No se puede eliminar porque tiene pagos, préstamos u operaciones. Puedes archivarla: deja de aparecer al registrar pagos y su historial sigue en el balance.", ok: "Archivar", peligro: false });
+    const ok = await confirmar({ titulo: `${etiquetaCuenta(c)} tiene movimientos`, texto: "No se puede eliminar porque tiene pagos, préstamos u operaciones. Puedes archivarla: deja de aparecer al registrar pagos y su historial sigue en el balance.", ok: "Archivar", peligro: false });
     if (ok) archivarCuenta(id);
     return;
   }
-  const ok = await confirmar({ titulo: `¿Eliminar ${c.nombre}?`, texto: "Podrás deshacerlo justo después." });
+  const ok = await confirmar({ titulo: `¿Eliminar ${etiquetaCuenta(c)}?`, texto: "Podrás deshacerlo justo después." });
   if (!ok) return;
   try { const snap = await D.eliminarCuenta(id); location.hash = "#/caja"; toast("Cuenta eliminada", deshacer(snap)); } catch (e) { fail(e); }
 }
@@ -1609,7 +1610,7 @@ async function archivarCuenta(id) {
   if (!c.archivada) {
     let saldo = 0; try { saldo = K.saldoCuenta(datos, id, HOY); } catch (e) { console.error(e); }
     if (saldo !== 0) {
-      const ok = await confirmar({ titulo: `¿Archivar ${c.nombre}?`, texto: `Esta cuenta tiene ${saldoTxt(saldo)}. Trasládalo a otra cuenta antes de archivarla, o se seguirá contando en el saldo.`, ok: "Archivar de todos modos" });
+      const ok = await confirmar({ titulo: `¿Archivar ${etiquetaCuenta(c)}?`, texto: `Esta cuenta tiene ${saldoTxt(saldo)}. Trasládalo a otra cuenta antes de archivarla, o se seguirá contando en el saldo.`, ok: "Archivar de todos modos" });
       if (!ok) return;
     }
   }
@@ -1692,9 +1693,9 @@ document.addEventListener("click", ev => {
     }
     case "cuenta-menu": {
       const c = datos.cuentas[id];
-      acciones(c.nombre, [
+      acciones(etiquetaCuenta(c), [
         { label: "Editar cuenta", icon: I.edit, fn: () => formCuenta(id) },
-        ...(!c.principal && !c.archivada ? [{ label: "Marcar como principal", icon: I.check, fn: () => D.guardarCuenta({ ...c, principal: true }).then(() => toast(`${c.nombre} es la principal`)).catch(fail) }] : []),
+        ...(!c.principal && !c.archivada ? [{ label: "Marcar como principal", icon: I.check, fn: () => D.guardarCuenta({ ...c, principal: true }).then(() => toast(`${etiquetaCuenta(c)} es la principal`)).catch(fail) }] : []),
         { label: c.archivada ? "Reactivar cuenta" : "Archivar cuenta", icon: I.archive, fn: () => archivarCuenta(id) },
         { label: "Eliminar cuenta", icon: I.trash, danger: true, fn: () => borrarCuenta(id) },
       ]); break;

@@ -1,0 +1,20 @@
+## MODIFIED Requirements
+
+### Requirement: Cuentas donde se guarda el dinero
+La app SHALL permitir registrar cuentas de tipo banco (entidad y número o alias de la cuenta) o efectivo (nombre y lugar donde se guarda), con saldo inicial y fecha, y marcar una como principal. Puede haber varias cuentas del mismo banco; entre las cuentas activas no SHALL repetirse la combinación banco + número o alias, y cada cuenta SHALL mostrarse como "Banco · número o alias".
+
+#### Scenario: Crear cuenta bancaria
+- **WHEN** el usuario crea la cuenta "Bancolombia ahorros" tipo banco con saldo inicial $0
+- **THEN** la cuenta aparece en Caja y en el campo "Recibido en" de los pagos
+
+#### Scenario: Archivar cuenta con movimientos
+- **WHEN** el usuario quiere eliminar una cuenta que tiene pagos u operaciones
+- **THEN** la app ofrece archivarla: deja de aparecer en los selectores pero su historial sigue en el balance
+
+#### Scenario: Dos cuentas del mismo banco
+- **WHEN** ya existe "Davivienda · Ahorros 1111" y el usuario crea "Davivienda · Nómina"
+- **THEN** la cuenta se crea y ambas aparecen por separado en Caja y en "Recibido en"
+
+#### Scenario: Cuenta repetida
+- **WHEN** el usuario crea "davivienda · nómina" y ya existe "Davivienda · Nómina" activa
+- **THEN** la app no la guarda y explica en el campo "Número o alias" que ya hay una cuenta con ese banco y ese número o alias
