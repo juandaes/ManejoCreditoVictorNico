@@ -13,7 +13,12 @@ CuentasCompartidas, ruta `creditos/main`) con login anónimo.
   El primer interés se cobra el día del desembolso y luego el mismo día de cada mes (si el mes no tiene ese día, el último día del mes).
 - **Registrar pago**: Interés, Capital o Mixto. El interés pagado se aplica al mes pendiente más antiguo; si no se paga,
   queda vencido sin generar más interés. Al abonar a capital la app muestra la nueva cuota antes de guardar.
-- **Compartir**: imagen del estado de cuenta del préstamo o del recibo de un pago.
+- **Caja**: dónde está el dinero. Cada cuenta es un banco (entidad y número) o efectivo (dónde se guarda), con saldo inicial.
+  Cada pago indica en qué cuenta se recibió, y cada préstamo puede indicar de qué cuenta salió. También se registran retiros,
+  ingresos y traslados entre cuentas (los traslados no cuentan como recaudo). El balance muestra, por periodo (este mes,
+  mes anterior, este año, todo o un rango), lo recaudado en intereses y en capital y el saldo de cada cuenta.
+  Los pagos registrados antes de tener cuentas aparecen como "Sin asignar" y se pueden editar.
+- **Compartir**: imagen del estado de cuenta del préstamo, del recibo de un pago (con la cuenta donde se recibió) o del balance de caja.
 - **Ajustes**: título, nombre de quien presta, días de aviso y plantilla del mensaje de cobro
   (`{nombre}`, `{periodo}`, `{valor}`, `{pendiente}`, `{fecha}`).
 
@@ -25,7 +30,7 @@ npm test            # pruebas del motor de cálculo y de los datos (node --test,
 npm run serve       # http://localhost:8080/?demo
 ```
 Estructura: `index.html` (interfaz) · `js/motor.js` (cálculos puros) · `js/datos.js` (Firebase / memoria) ·
-`js/compartir.js` (imágenes) · `js/recordatorios.js` (por cobrar y WhatsApp). El plan y las especificaciones
+`js/compartir.js` (imágenes) · `js/recordatorios.js` (por cobrar y WhatsApp) · `js/caja.js` (saldos y balance). El plan y las especificaciones
 están en `openspec/`.
 
 ## Publicarla (GitHub Pages)
