@@ -45,6 +45,11 @@ Los pagos de interés SHALL aplicarse al periodo pendiente más antiguo primero,
 - **WHEN** no hay nada pendiente y se pagan $200.000 de interés
 - **THEN** queda un saldo a favor de $200.000 que se aplica al próximo cobro
 
+#### Scenario: Saldo a favor por abono el día del cobro
+- **WHEN** el 15/02 se pagan $200.000 de interés y ese mismo día se abonan $4.000.000 al préstamo de $10.000.000 al 2 %
+- **THEN** la cuota del 15/02 queda en $120.000 y sobran $80.000 a favor
+- **AND** el próximo cobro (15/03) muestra $40.000 por pagar, en la app, en WhatsApp y en la imagen
+
 ### Requirement: Validaciones del cálculo
 La app SHALL rechazar abonos mayores que el capital vigente en su fecha, movimientos con fecha anterior al desembolso y valores que no sean enteros positivos.
 

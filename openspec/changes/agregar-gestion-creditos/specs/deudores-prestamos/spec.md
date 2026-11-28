@@ -27,6 +27,10 @@ La app SHALL permitir crear préstamos asociados a un deudor con capital inicial
 - **WHEN** un deudor tiene dos préstamos activos
 - **THEN** su detalle muestra los dos por separado y un total de capital y de vencido
 
+#### Scenario: Editar un préstamo que ya tiene pagos
+- **WHEN** el préstamo tiene abonos por $4.000.000 y el usuario cambia el capital inicial a $3.000.000, o pone una fecha de desembolso posterior al primer pago
+- **THEN** la app no guarda y explica en el campo por qué
+
 #### Scenario: Tasa fuera de rango
 - **WHEN** el usuario escribe una tasa de 35 %
 - **THEN** la app no guarda y explica que la tasa mensual debe estar entre 0 y 20 %
