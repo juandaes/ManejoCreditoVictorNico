@@ -892,7 +892,7 @@ function formPrestamo({ id, deudorId } = {}) {
         const cap = parseMoney(f.capitalInicial.value), t = parseTasa(f.tasaMensual.value);
         const box = $("#p-prev", el);
         if (!cap || !Number.isFinite(t)) { box.innerHTML = "Escribe el capital y la tasa para ver la cuota mensual."; return; }
-        const cuota = Math.round(cap * t / 100);
+        const cuota = M.cuotaDe(cap, t);
         const fpc = f.fechaPrimerCobro.value || f.fechaDesembolso.value;
         box.innerHTML = `Cuota de interés: <b>${money(cuota)}</b> al mes<br><span class="small">Primer cobro el ${fmtFecha(fpc)}; luego el día ${+fpc.slice(8)} de cada mes.</span>`;
       };
@@ -1105,16 +1105,13 @@ async function compartirRecibo(movId) {
   const p = datos.prestamos[m.prestamoId], d = deudorDe(p);
   const todos = movsDe(p.id);
   const grupo = m.grupoId ? todos.filter(x => x.grupoId === m.grupoId) : [m];
-  const ids = new Set(grupo.map(x => x.id));
-  const sin = todos.filter(x => !ids.has(x.id));
-  const capitalAntes = M.capitalEn(p, sin, m.fecha), capitalDespues = M.capitalEn(p, todos, m.fecha);
-  const cuota = c => Math.round(c * p.tasaMensual / 100);
+  const { capitalAntes, capitalDespues, cuotaAntes, cuotaDespues } = M.impactoPago(p, todos, grupo.map(x => x.id), m.fecha);
   const mi = grupo.find(x => x.tipo === "interes");
   let aplicacion = [];
   try { if (mi) aplicacion = M.aplicacionPago(p, todos, mi.id, HOY); } catch (er) { console.error(er); }
   toast("Generando recibo…");
   try {
-    const blob = await imagenRecibo({ deudor: d, prestamo: p, movimientos: grupo, aplicacion, capitalAntes, capitalDespues, cuotaAntes: cuota(capitalAntes), cuotaDespues: cuota(capitalDespues), config: cfg() });
+    const blob = await imagenRecibo({ deudor: d, prestamo: p, movimientos: grupo, aplicacion, capitalAntes, capitalDespues, cuotaAntes, cuotaDespues, config: cfg() });
     const total = grupo.reduce((s, x) => s + x.valor, 0);
     await compartirImagen(blob, { texto: `Recibo de pago ${fmtFecha(m.fecha)}: ${money(total)}. Capital pendiente: ${money(capitalDespues)}.`, nombreArchivo: `recibo-${m.fecha}.png`, telefono: d?.telefono });
   } catch (er) { if (er?.name !== "AbortError") fail(er); }
@@ -1145,7 +1142,7 @@ async function borrarMovimiento(id) {
 async function borrarGrupo(grupoId, prestamoId) {
   const grupo = movsDe(prestamoId).filter(x => x.grupoId === grupoId);
   const snap = {};
-  try { for (const x of grupo) Object.assign(snap, await D.eliminarMovimiento(x.id)); toast("Pago completo eliminado", deshacer(snap)); }
+  try { Object.assign(snap, await D.eliminarMovimientos(grupo.map(x => x.id))); toast("Pago completo eliminado", deshacer(snap)); }
   catch (e) { if (Object.keys(snap).length) D.restaurar(snap).catch(() => {}); fail(e); }
 }
 async function archivar(id) {

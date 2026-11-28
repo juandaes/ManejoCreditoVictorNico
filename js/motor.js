@@ -43,7 +43,8 @@ const delPrestamo = (prestamo, movs) =>
 const ordenar = movs => [...movs].sort((a, b) =>
   a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : (a.createdAt || 0) - (b.createdAt || 0));
 /** cuota = round(capital × tasa / 100) con aritmética entera (tasa con hasta 4 decimales). */
-const cuotaDe = (capital, tasa) => Math.round(capital * Math.round((+tasa || 0) * 10000) / 1e6);
+/** Cuota de interés para un capital y tasa (%), con la misma aritmética entera del motor. */
+export const cuotaDe = (capital, tasa) => Math.round(capital * Math.round((+tasa || 0) * 10000) / 1e6);
 const fechaCobro = (prestamo, k) => {
   const base = prestamo.fechaPrimerCobro || prestamo.fechaDesembolso;
   return sumarMeses(base, k, partes(base)[2]);
@@ -251,4 +252,13 @@ export function aplicacionPago(prestamo, movs, movId, hoy) {
   for (const p of periodos) for (const x of p.pagos) if (x.movId === movId) out.push({ fecha: p.fecha, valor: x.valor });
   for (const x of pagosSinAplicar) if (x.movId === movId) out.push({ fecha: null, valor: x.valor });
   return out;
+}
+
+/** Capital y cuota antes/después de un pago (uno o varios movimientos, p. ej. un pago mixto), para el recibo.
+ *  @param {string[]} ids movimientos del pago @returns {{capitalAntes:number, capitalDespues:number, cuotaAntes:number, cuotaDespues:number}} */
+export function impactoPago(prestamo, movs, ids, fecha) {
+  const set = new Set(ids);
+  const sin = movs.filter(m => !set.has(m.id));
+  const capitalAntes = capitalEn(prestamo, sin, fecha), capitalDespues = capitalEn(prestamo, movs, fecha);
+  return { capitalAntes, capitalDespues, cuotaAntes: cuotaDe(capitalAntes, prestamo.tasaMensual), cuotaDespues: cuotaDe(capitalDespues, prestamo.tasaMensual) };
 }

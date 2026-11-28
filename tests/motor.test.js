@@ -275,3 +275,12 @@ describe("normalizarTelefono", () => {
     assert.equal(normalizarTelefono(null), "");
   });
 });
+
+import { impactoPago, cuotaDe } from "../js/motor.js";
+test("impactoPago: pago mixto del demo p1 (abono 4M el 15/02)", async () => {
+  const { DEMO } = await import("../js/demo.js");
+  const p = DEMO.prestamos.p1, movs = Object.values(DEMO.movimientos);
+  assert.deepEqual(impactoPago(p, movs, ["m2", "m3"], "2026-02-15"),
+    { capitalAntes: 10000000, capitalDespues: 6000000, cuotaAntes: 200000, cuotaDespues: 120000 });
+  assert.equal(cuotaDe(2000000, 2.5), 50000);
+});

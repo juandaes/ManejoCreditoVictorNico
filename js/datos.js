@@ -235,6 +235,8 @@ export async function guardarMovimientos(movs) {
 
 /** @returns {Promise<Object>} snapshot */
 export async function eliminarMovimiento(id) { return borrarRutas([`movimientos/${id}`]); }
+/** Borra varios movimientos (p. ej. un pago mixto completo) en una sola escritura. @returns {Promise<Object>} snapshot */
+export async function eliminarMovimientos(ids) { return borrarRutas(ids.map(id => `movimientos/${id}`)); }
 
 /** Restaura un snapshot devuelto por eliminar* (deshacer). */
 export async function restaurar(snapshot) {

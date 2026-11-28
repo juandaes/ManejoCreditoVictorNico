@@ -114,3 +114,13 @@ test("guardarConfig mezcla con lo existente", async () => {
   assert.equal(ultimo.config.diasAviso, 5);
   assert.equal(ultimo.config.prestamista, "Juan");
 });
+
+test("eliminarMovimientos borra un pago mixto en una escritura y se puede restaurar", async () => {
+  const D = await import("../js/datos.js");
+  let ultimo; await D.conectar({ demo: true, onDatos: d => (ultimo = d), onError() {}, onConexion() {} });
+  const snap = await D.eliminarMovimientos(["m2", "m3"]);
+  await new Promise(r => setTimeout(r, 5));
+  assert.ok(!ultimo.movimientos.m2 && !ultimo.movimientos.m3);
+  await D.restaurar(snap); await new Promise(r => setTimeout(r, 5));
+  assert.ok(ultimo.movimientos.m2 && ultimo.movimientos.m3);
+});
