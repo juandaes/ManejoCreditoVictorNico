@@ -10,7 +10,11 @@ const S = process.env.CAPTURAS || require("os").tmpdir();
     const errs = [];
     pg.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
     pg.on('pageerror', e => errs.push('PAGEERROR ' + e.message));
-    await pg.addInitScript(() => { window.open = (u) => { window.__opened = u; }; });
+    await pg.addInitScript(() => {
+      window.open = (u) => { window.__opened = u; };
+      navigator.canShare = () => true;
+      navigator.share = async d => { window.__shared = (d.files?.[0]?.name || '') + ' | ' + (d.text || ''); };
+    });
     await pg.goto('http://localhost:8765/?demo');
     await pg.waitForSelector('.stats .stat.wide .v');
     const hs = async n => { const w = await pg.evaluate(() => document.documentElement.scrollWidth); if (w > 375) console.log('HSCROLL', n, w); await pg.screenshot({ path: `${S}/${scheme}-${n}.png`, fullPage: true }); };
@@ -72,6 +76,49 @@ const S = process.env.CAPTURAS || require("os").tmpdir();
     await pg.click('nav.tabs a[data-tab=ajustes]'); await pg.waitForTimeout(200); await hs('13-ajustes');
     // préstamo en mora demo
     await pg.goto('http://localhost:8765/?demo#/prestamo/p2'); await pg.waitForSelector('.hero'); await hs('14-prestamo-mora');
+    // ---- Caja ----
+    await pg.goto('about:blank'); await pg.goto('http://localhost:8765/?demo#/caja');
+    await pg.waitForSelector('.stats .stat.wide .v');
+    await pg.click('[data-act=periodo][data-p=mes]');
+    const saldoDe = async n => (await pg.locator('a.item', { hasText: n }).locator('.amt').textContent()).replace('saldo', '').trim();
+    console.log('caja recaudado marzo', await pg.locator('.stat.wide .v').textContent(), '| Bancolombia', await saldoDe('Bancolombia'), '| Efectivo', await saldoDe('Efectivo casa'));
+    await hs('15-caja');
+    // crear cuenta
+    await pg.click('button.btn[data-act=new-cuenta]');
+    await pg.fill('#c-nombre', 'Nequi'); await pg.fill('#c-detalle', '300 555 1234');
+    await hs('16-form-cuenta');
+    await pg.click('.sheet button[type=submit].btn'); await pg.waitForTimeout(300);
+    // pago recibido en la cuenta nueva
+    await pg.goto('http://localhost:8765/?demo#/prestamo/p2'); await pg.waitForSelector('.hero');
+    await pg.click('.hero-acts [data-act=pago]');
+    await pg.click('.qchip >> nth=0');
+    await pg.selectOption('#f-cuenta', { label: 'Nequi' });
+    await hs('17-pago-cuenta');
+    await pg.click('#pg-save'); await pg.waitForTimeout(300);
+    console.log('pago en Nequi:', (await pg.locator('.tl li.mov .t2').first().textContent()).trim());
+    // traslado Nequi → Bancolombia
+    await pg.click('nav.tabs a[data-tab=caja]'); await pg.waitForSelector('.op-row');
+    console.log('recaudado tras pago', await pg.locator('.stat.wide .v').textContent(), '| Nequi', await saldoDe('Nequi'));
+    await pg.click('.op-row [data-tipo=traslado]');
+    await pg.fill('#o-valor', '100000');
+    await pg.selectOption('#o-cuenta', { label: 'Nequi' }); await pg.selectOption('#o-dest', { label: 'Bancolombia ahorros' });
+    await hs('18-traslado');
+    await pg.click('#o-save'); await pg.waitForTimeout(300);
+    console.log('tras traslado: Nequi', await saldoDe('Nequi'), '| Bancolombia', await saldoDe('Bancolombia'));
+    // retiro con advertencia de saldo negativo
+    await pg.click('.op-row [data-tipo=retiro]');
+    await pg.fill('#o-valor', '5000000'); await pg.selectOption('#o-cuenta', { label: 'Nequi' });
+    await pg.click('#o-save'); await pg.waitForTimeout(150);
+    console.log('advertencia:', (await pg.locator('#o-prev').textContent()).trim().slice(0, 80), '| botón:', await pg.locator('#o-save').textContent());
+    await hs('19-retiro-advertencia');
+    await pg.click('#o-save'); await pg.waitForTimeout(300);
+    console.log('tras retiro: Nequi', await saldoDe('Nequi'));
+    // compartir balance
+    await pg.click('[data-act=share-balance]'); await pg.waitForFunction(() => window.__shared, null, { timeout: 5000 });
+    console.log('compartido:', (await pg.evaluate(() => window.__shared)).slice(0, 100));
+    await hs('20-caja-final');
+    // detalle de cuenta
+    await pg.click('a.item:has-text("Nequi")'); await pg.waitForSelector('.hero'); await pg.waitForTimeout(450); await hs('21-cuenta');
     console.log(scheme, 'errores:', errs);
     await ctx.close();
   }

@@ -243,7 +243,14 @@ export async function eliminarMovimientos(ids) { return borrarRutas(ids.map(id =
 /** Restaura un snapshot devuelto por eliminar* (deshacer). */
 export async function restaurar(snapshot) {
   if (!snapshot || !Object.keys(snapshot).length) return;
-  await requerirBackend().aplicar(clonar(snapshot));
+  const upd = clonar(snapshot);
+  // Si se restaura una cuenta principal, las demás dejan de serlo (solo puede haber una).
+  const principal = Object.keys(upd).find(k => /^cuentas\/[^/]+$/.test(k) && upd[k]?.principal);
+  if (principal) {
+    const pid = principal.split("/")[1];
+    for (const [id, c] of Object.entries(arbol.cuentas || {})) if (id !== pid && c?.principal) upd[`cuentas/${id}/principal`] = false;
+  }
+  await requerirBackend().aplicar(upd);
 }
 
 export async function guardarConfig(config) {

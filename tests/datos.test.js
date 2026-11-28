@@ -203,3 +203,15 @@ test("eliminarDeudor no toca cuentas ni caja", async () => {
   assert.ok(ultimo.cuentas.c1);
   assert.equal(Object.keys(ultimo.caja).length, 2);
 });
+
+test("restaurar una cuenta principal desmarca la principal actual", async () => {
+  const D = await import("../js/datos.js");
+  let ultimo; await D.conectar({ demo: true, onDatos: d => (ultimo = d), onError() {}, onConexion() {} });
+  const id = await D.guardarCuenta({ nombre: "Temporal", tipo: "efectivo", saldoInicial: 0, fechaSaldoInicial: "2026-01-01", principal: true });
+  await new Promise(r => setTimeout(r, 5));
+  const snap = await D.eliminarCuenta(id);
+  await D.guardarCuenta({ ...ultimo.cuentas.c1, principal: true });
+  await D.restaurar(snap); await new Promise(r => setTimeout(r, 5));
+  const principales = Object.values(ultimo.cuentas).filter(c => c.principal).map(c => c.id);
+  assert.deepEqual(principales, [id]);
+});

@@ -192,6 +192,8 @@
   .frow input::-webkit-date-and-time-value{text-align:right}
   .frow:focus-within{background:var(--accent-tint)}
   .frow .unit{color:var(--secondary)}
+  .frow input[type=checkbox]{margin-left:auto;width:24px;height:24px;flex:none;accent-color:var(--accent);cursor:pointer}
+  .frow > label[for=c-princ]{flex:1}
   .frow.stack{flex-direction:column;align-items:stretch;padding:10px 16px}
   .frow.stack label{font-size:.8125rem;color:var(--secondary);margin-bottom:6px}
   .frow.invalid{background:var(--danger-tint)}
@@ -225,6 +227,8 @@
   .pchips .qchip[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
   .item .amt.neg,.v.neg{color:var(--danger)} .item .amt.pos{color:var(--ok)}
   .av.cuenta{border-radius:12px}
+  .stats.compact .stat:not(.wide) .v{font-size:1.125rem}
+  .nw{white-space:nowrap}
   .av svg{width:22px;height:22px}
   .op-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
   .op-row .btn{padding:10px 6px;font-size:.875rem;min-height:48px;flex-direction:column;gap:2px}
@@ -713,11 +717,11 @@ function vistaPrestamo(id) {
       const extra = [m.referencia, m.nota].filter(Boolean).map(esc).join(" · ");
       items.push(`<li class="mov"><button type="button" class="tl-row" data-act="mov-menu" data-id="${esc(m.id)}" aria-haspopup="dialog" aria-label="${cap ? "Abono a capital" : "Pago de intereses"} de ${money(m.valor)} del ${fmtFecha(m.fecha)}. Opciones">
         <span class="ic ${cap ? "accent" : "ok"}">${cap ? I.down : I.coin}</span><span class="body"><span class="t1">${cap ? "Abono a capital" : "Pago de intereses"}${m.grupoId ? ' <span class="chip neutral">mixto</span>' : ""}</span>
-        <span class="t2">${fmtFechaCorta(m.fecha)}${extra ? " · " + extra : ""}</span></span>
+        <span class="t2">${fmtFechaCorta(m.fecha)}${m.cuentaId && nombreCuenta(m.cuentaId) ? " · " + esc(nombreCuenta(m.cuentaId)) : ' · <span style="color:var(--warn)">sin cuenta</span>'}${extra ? " · " + extra : ""}</span></span>
         <span class="amt num ok">${cap ? "−" : "+"}${money(m.valor)}<small>Opciones ›</small></span></button></li>`);
     }
   }
-  items.push(`<li><span class="ic">${I.coin}</span><span class="body"><span class="t1">Desembolso</span><span class="t2">${fmtFechaCorta(p.fechaDesembolso)}</span></span><span class="amt num">${money(p.capitalInicial)}</span></li>`);
+  items.push(`<li><span class="ic">${I.coin}</span><span class="body"><span class="t1">Desembolso</span><span class="t2">${fmtFechaCorta(p.fechaDesembolso)}${p.cuentaId && nombreCuenta(p.cuentaId) ? " · sale de " + esc(nombreCuenta(p.cuentaId)) : ""}</span></span><span class="amt num">${money(p.capitalInicial)}</span></li>`);
   h += `<h2 class="grp-h"><span>Historial</span></h2><div class="card"><ol class="tl">${items.join("")}</ol></div>`;
   if (p.notas) h += `<h2 class="grp-h">Notas</h2><div class="card pad" style="white-space:pre-wrap">${esc(p.notas)}</div>`;
   return { titulo: nombrePrestamo(p), top, html: h };
@@ -754,6 +758,7 @@ const cuentasActivas = () => Object.values(datos.cuentas || {}).filter(c => !c.a
 const nombreCuenta = id => datos.cuentas?.[id]?.nombre || "";
 const iconoCuenta = c => c?.tipo === "efectivo" ? I.cash : I.bank;
 const signo = v => (v < 0 ? "−" : "+") + money(Math.abs(v));
+const saldoTxt = v => (v < 0 ? "−" : "") + money(Math.abs(v || 0));
 /** <option>s de cuentas activas (+ la seleccionada aunque esté archivada) */
 function opcionesCuentas(sel, { vacio = "Sin asignar", nueva = true, excluir = null } = {}) {
   const lista = cuentasActivas().filter(c => c.id !== excluir);
@@ -793,10 +798,10 @@ function vistaCaja() {
   let h = chipsPeriodo(per);
   if (error || !b) return { titulo, top, html: h + `<div class="banner danger" style="margin-top:12px">${I.warn}<div>No se pudo calcular el balance${error ? ": " + esc(error.message) : ""}.</div></div>` };
   const t = b.totales;
-  h += `<div class="stats">
+  h += `<div class="stats compact">
     <div class="stat wide"><div class="l">Recaudado · ${esc(per.etiqueta)}</div><div class="v num">${money(t.recaudado)}</div>
       <div class="s">Intereses <b class="num">${money(t.interes)}</b> · Capital <b class="num">${money(t.capital)}</b></div></div>
-    <div class="stat"><div class="l">Saldo en cuentas</div><div class="v num ${t.saldo < 0 ? "neg" : ""}">${money(t.saldo)}</div></div>
+    <div class="stat"><div class="l">Saldo en cuentas</div><div class="v num ${t.saldo < 0 ? "neg" : ""}">${saldoTxt(t.saldo)}</div></div>
     <div class="stat"><div class="l">Salidas del periodo</div><div class="v num">${money((t.desembolsos || 0) + (t.retiros || 0))}</div></div>
   </div>`;
   if (!cuentas.length) {
@@ -812,14 +817,14 @@ function vistaCaja() {
       const c = bc.cuenta;
       const ent = Object.values(bc.entradas || {}).reduce((s, v) => s + (v || 0), 0);
       const sal = Object.values(bc.salidas || {}).reduce((s, v) => s + (v || 0), 0);
-      const mov = ent || sal ? `<span class="num" style="color:var(--ok)">+${money(ent)}</span> · <span class="num">−${money(sal)}</span>` : "Sin movimientos en el periodo";
+      const mov = ent || sal ? `<span class="num nw" style="color:var(--ok)">+${money(ent)}</span> · <span class="num nw">−${money(sal)}</span>` : "Sin movimientos en el periodo";
       return `<a class="item has-av" href="#/cuenta/${encodeURIComponent(c.id)}">
         <span class="av cuenta ${c.tipo === "efectivo" ? "ok" : ""}" aria-hidden="true">${iconoCuenta(c)}</span>
         <span class="main"><span class="t1">${esc(c.nombre)} ${c.principal ? '<span class="chip accent">Principal</span>' : ""}${c.archivada ? '<span class="chip neutral">Archivada</span>' : ""}</span>
           <span class="t2">${mov}</span></span>
-        <span class="amt num ${bc.saldoFinal < 0 ? "neg" : ""}">${money(bc.saldoFinal)}<small>saldo</small></span>${I.chev.replace("<svg", '<svg class="chev"')}</a>`;
+        <span class="amt num ${bc.saldoFinal < 0 ? "neg" : ""}">${saldoTxt(bc.saldoFinal)}<small>saldo</small></span>${I.chev.replace("<svg", '<svg class="chev"')}</a>`;
     }).join("");
-    h += `<h2 class="grp-h"><span>Cuentas</span><span class="num">${money(t.saldo)}</span></h2><div class="card">${filas}</div>`;
+    h += `<h2 class="grp-h"><span>Cuentas</span><span class="num">${saldoTxt(t.saldo)}</span></h2><div class="card">${filas}</div>`;
   }
   const sa = b.sinAsignar;
   if (sa && sa.n) {
@@ -855,19 +860,20 @@ function vistaCuenta(id) {
     // Puede no estar en el balance (archivada sin flujos): mostrar al menos el saldo actual
     let saldo = null; try { saldo = K.saldoCuenta(datos, id, HOY); } catch {}
     h += `<div class="card" style="margin-top:12px"><div class="hero"><div class="l"><span>${esc(c.tipo === "efectivo" ? "Efectivo" : "Banco")}${c.detalle ? " · " + esc(c.detalle) : ""}</span></div>
-      <div class="amount num">${saldo == null ? "—" : money(saldo)}</div><div class="sub">${error ? "No se pudo calcular el balance." : "Sin movimientos en el periodo."}</div></div></div>`;
+      <div class="amount num">${saldo == null ? "—" : saldoTxt(saldo)}</div><div class="sub">${error ? "No se pudo calcular el balance." : "Sin movimientos en el periodo."}</div></div></div>`;
     return { titulo: c.nombre, top: topR, html: h };
   }
   const ent = bc.entradas, sal = bc.salidas;
-  const totEnt = Object.values(ent).reduce((s, v) => s + (v || 0), 0), totSal = Object.values(sal).reduce((s, v) => s + (v || 0), 0);
+  // Entradas y salidas sin traslados (los traslados se muestran aparte, netos)
+  const totEnt = (ent.interes || 0) + (ent.capital || 0) + (ent.ingresos || 0), totSal = (sal.desembolsos || 0) + (sal.retiros || 0);
   h += `<div class="card" style="margin-top:12px">
     <div class="hero"><div class="l"><span>Saldo al ${per.hasta && per.hasta < HOY ? fmtFechaCorta(per.hasta) : "día"}</span>${c.archivada ? '<span class="chip neutral">Archivada</span>' : c.principal ? '<span class="chip accent">Principal</span>' : ""}</div>
-      <div class="amount num ${bc.saldoFinal < 0 ? "neg" : ""}" style="${bc.saldoFinal < 0 ? "color:var(--danger)" : ""}">${money(bc.saldoFinal)}</div>
+      <div class="amount num ${bc.saldoFinal < 0 ? "neg" : ""}" style="${bc.saldoFinal < 0 ? "color:var(--danger)" : ""}">${saldoTxt(bc.saldoFinal)}</div>
       <div class="sub">${c.tipo === "efectivo" ? "Efectivo" : "Banco"}${c.detalle ? " · " + esc(c.detalle) : ""} · ${esc(per.etiqueta)}</div></div>
     <div class="kv">
-      <div><div class="k">Saldo anterior</div><div class="v num">${money(bc.saldoAnterior)}</div><div class="s">al inicio del periodo</div></div>
+      <div><div class="k">Saldo anterior</div><div class="v num">${saldoTxt(bc.saldoAnterior)}</div><div class="s">al inicio del periodo</div></div>
       <div><div class="k">Entradas</div><div class="v num ok">+${money(totEnt)}</div><div class="s">interés ${money(ent.interes || 0)} · capital ${money(ent.capital || 0)}</div></div>
-      <div><div class="k">Salidas</div><div class="v num">−${money(totSal)}</div><div class="s">${sal.desembolsos ? `préstamos ${money(sal.desembolsos)}` : `retiros ${money(sal.retiros || 0)}`}</div></div>
+      <div><div class="k">Salidas</div><div class="v num">−${money(totSal)}</div><div class="s">préstamos ${money(sal.desembolsos || 0)} · retiros ${money(sal.retiros || 0)}</div></div>
       <div><div class="k">Traslados</div><div class="v num">${signo((ent.trasladosEntrada || 0) - (sal.trasladosSalida || 0))}</div><div class="s">entre cuentas</div></div>
     </div>
     ${c.archivada ? "" : `<div class="hero-acts"><button class="btn" data-act="op" data-tipo="traslado" data-cuenta="${esc(id)}">${I.swap}Traslado</button>
@@ -879,7 +885,7 @@ function vistaCuenta(id) {
     const tag = clickable ? `button type="button" data-act="flujo" data-ref="${esc(f.ref)}"` : "div";
     return `<${tag} class="item has-av">
       <span class="av cuenta ${u.cls}" aria-hidden="true">${I[u.icon]}</span>
-      <span class="main"><span class="t1">${esc(f.descripcion || u.txt)}</span><span class="t2">${u.txt} · ${fmtFechaCorta(f.fecha)}</span></span>
+      <span class="main"><span class="t1">${esc(f.descripcion || u.txt)}</span><span class="t2">${f.descripcion && f.descripcion !== u.txt ? u.txt + " · " : ""}${fmtFechaCorta(f.fecha)}</span></span>
       <span class="amt num ${f.valor < 0 ? "" : "pos"}">${signo(f.valor)}</span></${clickable ? "button" : "div"}>`;
   }).join("");
   h += `<h2 class="grp-h"><span>Movimientos</span><span class="num">${plural((bc.flujos || []).length, "movimiento")}</span></h2>`;
@@ -1088,6 +1094,7 @@ function formPrestamo({ id, deudorId } = {}) {
         <div class="frow"><label for="f-cap">Capital prestado</label><input id="f-cap" name="capitalInicial" inputmode="numeric" class="num" value="${p ? p.capitalInicial : ""}" placeholder="$ 0" autocomplete="off" ${dsel ? "autofocus" : ""}></div>
         <div class="frow"><label for="f-tasa">Interés mensual</label><input id="f-tasa" name="tasaMensual" inputmode="decimal" class="num" value="${p ? String(p.tasaMensual).replace(".", ",") : ""}" placeholder="2,5" autocomplete="off" style="max-width:6em"><span class="unit">%</span></div>
         <div class="frow"><label for="f-fdes">Fecha del préstamo</label><input id="f-fdes" name="fechaDesembolso" type="date" value="${esc(p?.fechaDesembolso || HOY)}"></div>
+        <div class="frow"><label for="f-sale">Sale de</label><select id="f-sale" name="cuentaId">${opcionesCuentas(p ? (p.cuentaId || "") : "", { vacio: "No registrar" })}</select></div>
       </div>
       <div class="preview" id="p-prev" aria-live="polite"></div>
       ${hayMovs ? `<p class="grp-f">Este préstamo ya tiene pagos. Si cambias el capital, la tasa o las fechas, se recalculan todos los cobros.</p>` : ""}
@@ -1114,6 +1121,7 @@ function formPrestamo({ id, deudorId } = {}) {
       f.tasaMensual.addEventListener("input", prev);
       f.fechaDesembolso.addEventListener("change", () => { if (!fpcTocado.v) f.fechaPrimerCobro.value = f.fechaDesembolso.value; prev(); });
       f.fechaPrimerCobro.addEventListener("change", () => { fpcTocado.v = true; prev(); });
+      bindSelectCuenta(f.cuentaId);
       f.deudorId.addEventListener("change", () => {
         if (f.deudorId.value !== "__nuevo") return;
         f.deudorId.value = dsel || "";
@@ -1125,7 +1133,8 @@ function formPrestamo({ id, deudorId } = {}) {
         const nuevo = { ...(p || {}), deudorId: f.deudorId.value === "__nuevo" ? "" : f.deudorId.value, nombre: f.nombre.value.trim(),
           capitalInicial: parseMoney(f.capitalInicial.value), tasaMensual: parseTasa(f.tasaMensual.value),
           fechaDesembolso: f.fechaDesembolso.value, fechaPrimerCobro: f.fechaPrimerCobro.value || f.fechaDesembolso.value,
-          notas: f.notas.value.trim(), cerrado: p?.cerrado || false };
+          notas: f.notas.value.trim(), cerrado: p?.cerrado || false,
+          cuentaId: f.cuentaId.value && f.cuentaId.value !== "__nueva" ? f.cuentaId.value : null };
         const err = { ...M.validarPrestamo(nuevo, p ? movsDe(p.id) : []) };
         if (!nuevo.deudorId) err.deudorId = "Elige el deudor.";
         if (Object.keys(err).length) { if (err.fechaPrimerCobro) $("details.adv", el).open = true; return marcarErrores(f, err); }
@@ -1145,6 +1154,8 @@ function formPago(prestamoId, movId) {
   const d = deudorDe(p);
   let tipo = edit ? edit.tipo : "interes";
   const titulo = edit ? (edit.tipo === "capital" ? "Editar abono" : "Editar pago") : "Registrar pago";
+  let cuentaIni = edit ? (edit.cuentaId || "") : "";
+  if (!edit) { try { cuentaIni = K.cuentaPorDefecto(datos, prestamoId) || ""; } catch (e) { console.error(e); } }
   openSheet({ label: titulo,
     html: `<form novalidate>${sheetBar(titulo)}
       <p class="small muted" style="text-align:center;margin:4px 0 10px">${esc(d?.nombre || "")} · ${esc(nombrePrestamo(p))}</p>
@@ -1164,6 +1175,7 @@ function formPago(prestamoId, movId) {
       </div>
       <div class="preview" id="pg-prev" aria-live="polite" hidden></div>
       <div class="card" style="margin-top:12px">
+        <div class="frow"><label for="f-cuenta">Recibido en</label><select id="f-cuenta" name="cuentaId">${opcionesCuentas(cuentaIni)}</select></div>
         <div class="frow"><label for="f-fecha">Fecha</label><input id="f-fecha" name="fecha" type="date" value="${esc(edit?.fecha || HOY)}"></div>
         <div class="frow"><label for="f-ref">Referencia</label><input id="f-ref" name="referencia" value="${esc(edit?.referencia || "")}" placeholder="Nequi, transferencia…" autocomplete="off"></div>
         <div class="frow"><label for="f-nota">Nota</label><input id="f-nota" name="nota" value="${esc(edit?.nota || "")}" placeholder="Opcional" autocomplete="off"></div>
@@ -1200,7 +1212,7 @@ function formPago(prestamoId, movId) {
         quick.innerHTML = ch.filter(([, v]) => v > 0).map(([l, v]) => `<button type="button" class="qchip" data-v="${v}">${l} · ${money(v)}</button>`).join("");
       };
       const movsNuevos = (valor, fecha) => {
-        const comun = { prestamoId: p.id, fecha, referencia: f.referencia.value.trim(), nota: f.nota.value.trim() };
+        const comun = { prestamoId: p.id, fecha, cuentaId: f.cuentaId.value && f.cuentaId.value !== "__nueva" ? f.cuentaId.value : null, referencia: f.referencia.value.trim(), nota: f.nota.value.trim() };
         if (edit) return [{ ...edit, ...comun, valor }];
         if (tipo !== "mixto") return [{ ...comun, tipo, valor, grupoId: null }];
         const vi = parseMoney(f.splitInteres.value), vc = parseMoney(f.splitCapital.value);
@@ -1291,6 +1303,7 @@ function formPago(prestamoId, movId) {
       bindMoney(f.splitInteres, () => { splitManual = true; const t = parseMoney(f.valor.value), vi = parseMoney(f.splitInteres.value); f.splitCapital.value = nfMiles.format(Math.max(0, t - vi)); actualizar(); });
       bindMoney(f.splitCapital, () => { splitManual = true; const t = parseMoney(f.valor.value), vc = parseMoney(f.splitCapital.value); f.splitInteres.value = nfMiles.format(Math.max(0, t - vc)); actualizar(); });
       f.fecha.addEventListener("change", actualizar);
+      bindSelectCuenta(f.cuentaId);
       prevBox.addEventListener("change", ev => { if (ev.target.name === "exceso") { opcionExceso = ev.target.value; actualizar(); $(`input[name=exceso][value=${opcionExceso}]`, prevBox)?.focus(); } });
       quick.addEventListener("click", ev => { const b = ev.target.closest("[data-v]"); if (b) { setMoney(f.valor, +b.dataset.v); f.valor.focus(); } });
       $$(".seg button", el).forEach(b => b.addEventListener("click", () => setTipo(b.dataset.tipo)));
@@ -1309,6 +1322,132 @@ function formPago(prestamoId, movId) {
         } catch (e) { fail(e); }
       });
     } });
+}
+
+/* ---------- CUENTA ---------- */
+function formCuenta(id, alGuardar) {
+  const c = id ? datos.cuentas?.[id] : null;
+  let tipo = c?.tipo || "banco";
+  const titulo = c ? "Editar cuenta" : "Nueva cuenta";
+  const ph = { banco: ["Bancolombia ahorros", "Entidad, tipo y número (opcional)"], efectivo: ["Efectivo casa", "Dónde se guarda (p. ej. caja fuerte)"] };
+  const primera = !Object.keys(datos.cuentas || {}).length;
+  openSheet({ label: titulo,
+    html: `<form novalidate>${sheetBar(titulo)}
+      <div class="seg" role="radiogroup" aria-label="Tipo de cuenta" style="margin-top:8px">
+        <button type="button" role="radio" data-tipo-c="banco">${"Banco"}</button>
+        <button type="button" role="radio" data-tipo-c="efectivo">Efectivo</button></div>
+      <div class="card" style="margin-top:12px">
+        <div class="frow"><label for="c-nombre">Nombre</label><input id="c-nombre" name="nombre" value="${esc(c?.nombre || "")}" autocomplete="off" autofocus></div>
+        <div class="frow"><label for="c-detalle" id="c-detalle-l">Detalle</label><input id="c-detalle" name="detalle" value="${esc(c?.detalle || "")}" autocomplete="off"></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <div class="frow"><label for="c-saldo">Saldo inicial</label><input id="c-saldo" name="saldoInicial" inputmode="numeric" class="num" value="${c ? c.saldoInicial || "" : ""}" placeholder="$ 0" autocomplete="off"></div>
+        <div class="frow"><label for="c-fsaldo">Desde</label><input id="c-fsaldo" name="fechaSaldoInicial" type="date" value="${esc(c?.fechaSaldoInicial || HOY)}"></div>
+        <div class="frow"><label for="c-princ">Cuenta principal</label><input id="c-princ" name="principal" type="checkbox" class="switch" ${c ? (c.principal ? "checked" : "") : (primera ? "checked" : "")}></div>
+      </div>
+      <p class="grp-f">El saldo inicial es el dinero que ya había en la cuenta en esa fecha. La principal se propone por defecto al registrar pagos.</p>
+      <button class="btn block" type="submit">${c ? "Guardar cambios" : "Crear cuenta"}</button></form>`,
+    init: (el, s) => {
+      const f = $("form", el);
+      const setTipo = t => {
+        tipo = t;
+        $$("[data-tipo-c]", el).forEach(b => b.setAttribute("aria-checked", b.dataset.tipoC === t));
+        f.nombre.placeholder = ph[t][0]; f.detalle.placeholder = ph[t][1];
+        $("#c-detalle-l", el).textContent = t === "efectivo" ? "Lugar" : "Detalle";
+      };
+      $$("[data-tipo-c]", el).forEach(b => b.addEventListener("click", () => setTipo(b.dataset.tipoC)));
+      setTipo(tipo);
+      bindMoney(f.saldoInicial);
+      f.addEventListener("submit", async ev => {
+        ev.preventDefault();
+        const nueva = { ...(c || {}), nombre: f.nombre.value.trim(), tipo, detalle: f.detalle.value.trim(),
+          saldoInicial: parseMoney(f.saldoInicial.value), fechaSaldoInicial: f.fechaSaldoInicial.value || HOY,
+          principal: f.principal.checked, archivada: c?.archivada || false };
+        let err = {};
+        try { err = K.validarCuenta(nueva, Object.values(datos.cuentas || {})); } catch (e) { console.error(e); }
+        if (Object.keys(err).length) return marcarErrores(f, err);
+        try { const nid = await D.guardarCuenta(nueva); closeSheet(s); toast(c ? "Cuenta actualizada" : `${nueva.nombre} creada`); alGuardar?.(nid); } catch (e) { fail(e); }
+      });
+    } });
+}
+
+/* ---------- OPERACIÓN DE CAJA (traslado, retiro, ingreso) ---------- */
+const OP_TXT = { traslado: ["Traslado", "Mover dinero entre tus cuentas. No cuenta como recaudo."], retiro: ["Retiro o gasto", "Dinero que sale de la cuenta."], ingreso: ["Ingreso", "Dinero que entra a la cuenta y no es pago de un préstamo."] };
+function formOperacion(tipo, opId, cuentaPre) {
+  const op = opId ? datos.caja?.[opId] : null;
+  if (op) tipo = op.tipo;
+  if (!Object.keys(datos.cuentas || {}).length) { formCuenta(null, () => formOperacion(tipo, null)); return; }
+  const [nom, ayuda] = OP_TXT[tipo];
+  const titulo = op ? `Editar ${nom.toLowerCase()}` : nom;
+  const activas = cuentasActivas();
+  const orig = op?.cuentaId || cuentaPre || activas[0]?.id || "";
+  const dest = op?.cuentaDestinoId || activas.find(c => c.id !== orig)?.id || "";
+  const lblOrigen = tipo === "ingreso" ? "Entra a" : tipo === "traslado" ? "Desde" : "Sale de";
+  openSheet({ label: titulo,
+    html: `<form novalidate>${sheetBar(titulo)}
+      <p class="small muted" style="text-align:center;margin:4px 0 10px">${esc(ayuda)}</p>
+      <div class="card"><label class="sr-only" for="o-valor">Valor</label>
+        <div class="big-input"><span aria-hidden="true">$</span><input id="o-valor" name="valor" inputmode="numeric" autocomplete="off" placeholder="0" value="${op ? op.valor : ""}" autofocus></div>
+        <p class="small muted" id="o-hint" style="text-align:center;margin:0 16px 12px"></p></div>
+      <div class="card" style="margin-top:12px">
+        <div class="frow"><label for="o-cuenta">${lblOrigen}</label><select id="o-cuenta" name="cuentaId">${opcionesCuentas(orig, { vacio: null })}</select></div>
+        ${tipo === "traslado" ? `<div class="frow"><label for="o-dest">Hacia</label><select id="o-dest" name="cuentaDestinoId">${opcionesCuentas(dest, { vacio: null })}</select></div>` : ""}
+        <div class="frow"><label for="o-fecha">Fecha</label><input id="o-fecha" name="fecha" type="date" value="${esc(op?.fecha || HOY)}"></div>
+        <div class="frow"><label for="o-concepto">Concepto</label><input id="o-concepto" name="concepto" value="${esc(op?.concepto || "")}" placeholder="${tipo === "traslado" ? "Consignación" : tipo === "retiro" ? "Mercado, arriendo…" : "Aporte"}" autocomplete="off"></div>
+      </div>
+      <div class="preview" id="o-prev" aria-live="polite" hidden></div>
+      <button class="btn block" type="submit" id="o-save">${op ? "Guardar cambios" : "Guardar"}</button></form>`,
+    init: (el, s) => {
+      const f = $("form", el);
+      const prev = $("#o-prev", el), save = $("#o-save", el), hint = $("#o-hint", el);
+      let confirmado = false;
+      const leer = () => ({ ...(op || {}), tipo, valor: parseMoney(f.valor.value), cuentaId: f.cuentaId.value,
+        ...(tipo === "traslado" ? { cuentaDestinoId: f.cuentaDestinoId.value } : {}), fecha: f.fecha.value || HOY, concepto: f.concepto.value.trim() });
+      const refrescar = () => {
+        confirmado = false; save.textContent = op ? "Guardar cambios" : "Guardar"; prev.hidden = true;
+        const cid = f.cuentaId.value;
+        try { hint.textContent = cid && datos.cuentas[cid] ? `Saldo de ${datos.cuentas[cid].nombre}: ${money(K.saldoCuenta(datos, cid, f.fecha.value || HOY))}` : ""; } catch { hint.textContent = ""; }
+      };
+      bindMoney(f.valor, refrescar);
+      bindSelectCuenta(f.cuentaId, refrescar);
+      if (f.cuentaDestinoId) bindSelectCuenta(f.cuentaDestinoId, refrescar);
+      f.fecha.addEventListener("change", refrescar);
+      refrescar();
+      f.addEventListener("submit", async ev => {
+        ev.preventDefault();
+        const o = leer();
+        let r = { errores: {}, advertencia: null };
+        try { r = K.validarOperacion(o, datos); } catch (e) { console.error(e); }
+        if (!o.valor) r.errores = { ...r.errores, valor: r.errores.valor || "Escribe el valor." };
+        if (Object.keys(r.errores).length) {
+          const e2 = { ...r.errores };
+          if (e2.valor) { prev.hidden = false; prev.className = "preview danger"; prev.textContent = e2.valor; f.valor.focus(); delete e2.valor; }
+          if (Object.keys(e2).length) marcarErrores(f, e2);
+          return;
+        }
+        if (r.advertencia && !confirmado) {
+          confirmado = true;
+          prev.hidden = false; prev.className = "preview danger";
+          prev.innerHTML = `${I.warn.replace("<svg", '<svg style="width:18px;height:18px;vertical-align:-3px"')} ${esc(r.advertencia)}<br><span class="small">Revisa el valor o toca de nuevo para guardar de todos modos.</span>`;
+          save.textContent = "Guardar de todos modos";
+          return;
+        }
+        try { await D.guardarOperacion(o); closeSheet(s); toast(op ? "Operación actualizada" : `${nom} registrado`); } catch (e) { fail(e); }
+      });
+    } });
+}
+function sinAsignarSheet() {
+  const { b } = balanceActual();
+  const movs = b?.sinAsignar?.movimientos || [];
+  if (!movs.length) return toast("No hay pagos sin asignar en este periodo");
+  const filas = [...movs].sort((x, y) => y.fecha.localeCompare(x.fecha)).map(m => {
+    const p = datos.prestamos[m.prestamoId], d = deudorDe(p);
+    return `<button type="button" class="item" data-edit-mov="${esc(m.id)}"><span class="main"><span class="t1">${esc(d?.nombre || "—")}${p?.nombre ? " · " + esc(p.nombre) : ""}</span>
+      <span class="t2">${m.tipo === "capital" ? "Abono a capital" : "Interés"} · ${fmtFechaCorta(m.fecha)}</span></span><span class="amt num">${money(m.valor)}<small>Asignar ›</small></span></button>`;
+  }).join("");
+  openSheet({ label: "Pagos sin asignar", html: `<div class="grabber" aria-hidden="true"></div><div class="sheet-bar"><span></span><h3>Pagos sin asignar</h3><button type="button" class="link-btn strong r" data-close>Listo</button></div>
+    <p class="grp-f" style="margin-top:4px">Toca un pago para indicar en qué cuenta lo recibiste.</p><div class="card">${filas}</div>`,
+    init: (el, s) => el.addEventListener("click", ev => { const x = ev.target.closest("[data-edit-mov]"); if (!x) return; const m = datos.movimientos[x.dataset.editMov]; closeSheet(s); if (m) formPago(m.prestamoId, m.id); }) });
 }
 
 /* ============================================================
@@ -1339,7 +1478,7 @@ function whatsAppDeudor(deudorId) {
 }
 async function compartirEstado(prestamoId) {
   const p = datos.prestamos[prestamoId], d = deudorDe(p), e = estadoDe(prestamoId);
-  const info = { deudor: d, prestamo: p, estado: e, config: cfg(), hoy: HOY };
+  const info = { deudor: d, prestamo: p, estado: e, config: cfg(), hoy: HOY, cuentas: datos.cuentas || {} };
   toast("Generando imagen…");
   try {
     const blob = await imagenEstadoCuenta(info);
@@ -1358,9 +1497,20 @@ async function compartirRecibo(movId) {
   try { if (mi) aplicacion = M.aplicacionPago(p, todos, mi.id, HOY); } catch (er) { console.error(er); }
   toast("Generando recibo…");
   try {
-    const blob = await imagenRecibo({ deudor: d, prestamo: p, movimientos: grupo, aplicacion, capitalAntes, capitalDespues, cuotaAntes, cuotaDespues, config: cfg() });
+    const blob = await imagenRecibo({ deudor: d, prestamo: p, movimientos: grupo, aplicacion, capitalAntes, capitalDespues, cuotaAntes, cuotaDespues, config: cfg(), cuentas: datos.cuentas || {} });
     const total = grupo.reduce((s, x) => s + x.valor, 0);
     await compartirImagen(blob, { texto: `Recibo de pago ${fmtFecha(m.fecha)}: ${money(total)}. Capital pendiente: ${money(capitalDespues)}.`, nombreArchivo: `recibo-${m.fecha}.png`, telefono: d?.telefono });
+  } catch (er) { if (er?.name !== "AbortError") fail(er); }
+}
+
+async function compartirBalance() {
+  const { per, b, error } = balanceActual();
+  if (error || !b) return fail(error || new Error("No se pudo calcular el balance"));
+  const info = { balance: b, etiqueta: per.etiqueta, config: cfg(), hoy: HOY };
+  toast("Generando imagen…");
+  try {
+    const blob = await imagenBalance(info);
+    await compartirImagen(blob, { texto: textoBalance(info), nombreArchivo: `balance-${(per.desde || "inicio")}-${(per.hasta || HOY)}.png` });
   } catch (er) { if (er?.name !== "AbortError") fail(er); }
 }
 
@@ -1392,9 +1542,44 @@ async function borrarGrupo(grupoId, prestamoId) {
   try { Object.assign(snap, await D.eliminarMovimientos(grupo.map(x => x.id))); toast("Pago completo eliminado", deshacer(snap)); }
   catch (e) { if (Object.keys(snap).length) D.restaurar(snap).catch(() => {}); fail(e); }
 }
+async function borrarCuenta(id) {
+  const c = datos.cuentas[id];
+  let enUso = true; try { enUso = K.cuentaEnUso(datos, id); } catch (e) { console.error(e); }
+  if (enUso) {
+    const ok = await confirmar({ titulo: `${c.nombre} tiene movimientos`, texto: "No se puede eliminar porque tiene pagos, préstamos u operaciones. Puedes archivarla: deja de aparecer al registrar pagos y su historial sigue en el balance.", ok: "Archivar", peligro: false });
+    if (ok) archivarCuenta(id);
+    return;
+  }
+  const ok = await confirmar({ titulo: `¿Eliminar ${c.nombre}?`, texto: "Podrás deshacerlo justo después." });
+  if (!ok) return;
+  try { const snap = await D.eliminarCuenta(id); location.hash = "#/caja"; toast("Cuenta eliminada", deshacer(snap)); } catch (e) { fail(e); }
+}
+async function archivarCuenta(id) {
+  const c = datos.cuentas[id];
+  try { await D.guardarCuenta({ ...c, archivada: !c.archivada }); toast(c.archivada ? "Cuenta reactivada" : "Cuenta archivada", { label: "Deshacer", fn: () => D.guardarCuenta({ ...c }).catch(fail) }); } catch (e) { fail(e); }
+}
+async function borrarOperacion(id) {
+  const o = datos.caja[id];
+  try { const snap = await D.eliminarOperacion(id); toast(`${OP_TXT[o.tipo]?.[0] || "Operación"} eliminado`, deshacer(snap)); } catch (e) { fail(e); }
+}
 async function archivar(id) {
   const p = datos.prestamos[id];
   try { await D.guardarPrestamo({ ...p, cerrado: !p.cerrado }); toast(p.cerrado ? "Préstamo reactivado" : "Préstamo archivado", { label: "Deshacer", fn: () => D.guardarPrestamo({ ...p }).catch(fail) }); } catch (e) { fail(e); }
+}
+
+function abrirMenuMov(id) {
+  const m = datos.movimientos[id];
+  if (!m) return;
+  const enCaja = ruta().tab === "caja";
+  acciones(`${m.tipo === "capital" ? "Abono" : "Pago"} de ${money(m.valor)} · ${fmtFecha(m.fecha)}`, [
+    ...(enCaja ? [{ label: "Ver préstamo", icon: I.chev, fn: () => { location.hash = "#/prestamo/" + encodeURIComponent(m.prestamoId); } }] : []),
+    { label: "Compartir recibo", icon: I.receipt, fn: () => compartirRecibo(id) },
+    { label: "Editar", icon: I.edit, fn: () => formPago(m.prestamoId, id) },
+    ...(m.grupoId && movsDe(m.prestamoId).filter(x => x.grupoId === m.grupoId).length > 1
+      ? [{ label: "Eliminar pago completo", icon: I.trash, danger: true, fn: () => borrarGrupo(m.grupoId, m.prestamoId) },
+         { label: `Eliminar solo ${m.tipo === "capital" ? "el abono" : "el interés"}`, icon: I.trash, danger: true, fn: () => borrarMovimiento(id) }]
+      : [{ label: "Eliminar", icon: I.trash, danger: true, fn: () => borrarMovimiento(id) }]),
+  ]);
 }
 
 /* ============================================================
@@ -1429,16 +1614,45 @@ document.addEventListener("click", ev => {
         { label: "Eliminar préstamo", icon: I.trash, danger: true, fn: () => borrarPrestamo(id) },
       ]); break;
     }
-    case "mov-menu": {
-      const m = datos.movimientos[id];
-      acciones(`${m.tipo === "capital" ? "Abono" : "Pago"} de ${money(m.valor)} · ${fmtFecha(m.fecha)}`, [
-        { label: "Compartir recibo", icon: I.receipt, fn: () => compartirRecibo(id) },
-        { label: "Editar", icon: I.edit, fn: () => formPago(m.prestamoId, id) },
-        ...(m.grupoId && movsDe(m.prestamoId).filter(x => x.grupoId === m.grupoId).length > 1
-          ? [{ label: "Eliminar pago completo", icon: I.trash, danger: true, fn: () => borrarGrupo(m.grupoId, m.prestamoId) },
-             { label: `Eliminar solo ${m.tipo === "capital" ? "el abono" : "el interés"}`, icon: I.trash, danger: true, fn: () => borrarMovimiento(id) }]
-          : [{ label: "Eliminar", icon: I.trash, danger: true, fn: () => borrarMovimiento(id) }]),
+    case "mov-menu": abrirMenuMov(id); break;
+    case "caja-menu":
+      acciones("Caja", [
+        { label: "Traslado entre cuentas", icon: I.swap, fn: () => formOperacion("traslado") },
+        { label: "Retiro o gasto", icon: I.minus, fn: () => formOperacion("retiro") },
+        { label: "Ingreso", icon: I.plus, fn: () => formOperacion("ingreso") },
+        { label: "Nueva cuenta", icon: I.bank, fn: () => formCuenta(null) },
       ]); break;
+    case "new-cuenta": formCuenta(null); break;
+    case "op": formOperacion(b.dataset.tipo, null, b.dataset.cuenta); break;
+    case "share-balance": compartirBalance(); break;
+    case "sin-asignar": sinAsignarSheet(); break;
+    case "periodo": {
+      const pid = b.dataset.p;
+      if (pid === "rango") { const per = periodoActual(); guardarPeriodo({ id: "rango", desde: periodoSel.desde || per.desde || HOY.slice(0, 8) + "01", hasta: periodoSel.hasta || per.hasta || HOY }); }
+      else guardarPeriodo({ ...periodoSel, id: pid });
+      render(); $(`[data-act=periodo][data-p="${CSS.escape(pid)}"]`)?.focus({ preventScroll: true }); break;
+    }
+    case "cuenta-menu": {
+      const c = datos.cuentas[id];
+      acciones(c.nombre, [
+        { label: "Editar cuenta", icon: I.edit, fn: () => formCuenta(id) },
+        ...(!c.principal && !c.archivada ? [{ label: "Marcar como principal", icon: I.check, fn: () => D.guardarCuenta({ ...c, principal: true }).then(() => toast(`${c.nombre} es la principal`)).catch(fail) }] : []),
+        { label: c.archivada ? "Reactivar cuenta" : "Archivar cuenta", icon: I.archive, fn: () => archivarCuenta(id) },
+        { label: "Eliminar cuenta", icon: I.trash, danger: true, fn: () => borrarCuenta(id) },
+      ]); break;
+    }
+    case "flujo": {
+      const [tipoRef, rid] = (b.dataset.ref || "").split(":");
+      if (tipoRef === "mov" && datos.movimientos[rid]) abrirMenuMov(rid);
+      else if (tipoRef === "prestamo" && datos.prestamos[rid]) location.hash = "#/prestamo/" + encodeURIComponent(rid);
+      else if (tipoRef === "caja" && datos.caja?.[rid]) {
+        const o = datos.caja[rid];
+        acciones(`${OP_TXT[o.tipo]?.[0] || "Operación"} de ${money(o.valor)} · ${fmtFecha(o.fecha)}`, [
+          { label: "Editar", icon: I.edit, fn: () => formOperacion(o.tipo, rid) },
+          { label: "Eliminar", icon: I.trash, danger: true, fn: () => borrarOperacion(rid) },
+        ]);
+      }
+      break;
     }
     case "ins-var": {
       const t = $("#s-plantilla"); const v = b.dataset.v;
@@ -1448,6 +1662,11 @@ document.addEventListener("click", ev => {
   }
 });
 document.addEventListener("input", ev => { if (ev.target.id === "s-plantilla") previewPlantilla(); });
+document.addEventListener("change", ev => {
+  const r = ev.target.dataset?.rango; if (!r) return;
+  guardarPeriodo({ ...periodoSel, id: "rango", [r]: ev.target.value || null });
+  render(); $(`[data-rango=${r}]`)?.focus({ preventScroll: true });
+});
 document.addEventListener("submit", async ev => {
   if (ev.target.id !== "cfg-form") return;
   ev.preventDefault();
