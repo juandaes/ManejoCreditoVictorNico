@@ -1,6 +1,6 @@
 // Imágenes para compartir (canvas) + navigator.share. Ver specs/compartir y design.md §5.
 // Las imágenes salen en tema claro, 1080 px de ancho y alto según el contenido, para verse bien en WhatsApp.
-import { money, fmtFecha, fmtFechaCorta, fmtMes, fmtTasa } from "./formato.js";
+import { money, fmtFecha, fmtFechaCorta, fmtTasa } from "./formato.js";
 import { enlaceWhatsApp } from "./recordatorios.js";
 
 const W = 1080, PAD = 72;
@@ -92,7 +92,7 @@ export async function imagenEstadoCuenta(d) {
   const periodos = (estado.periodos || []).slice(-MAX_PERIODOS).reverse();
   const ocultos = (estado.periodos || []).length - periodos.length;
   const filaH = 96;
-  const tablaH = 100 + Math.max(periodos.length, 1) * filaH + (ocultos > 0 ? 60 : 0);
+  const tablaH = 100 + Math.max(periodos.length, 1) * filaH + (ocultos > 0 ? 60 : 0) + 24;
   const h = 248 + 40 + 330 + 32 + 400 + 32 + tablaH + 32 + 200 + 120;
   const c = crearCanvas(h), ctx = c.getContext("2d");
 
@@ -210,7 +210,7 @@ export async function imagenRecibo(d) {
   };
   if (totInteres) {
     fila("Intereses", totInteres);
-    aplicacion.forEach(a => fila(`Cobro de ${fmtMes(a.fecha)} (${fmtFechaCorta(a.fecha)})`, a.valor, { sub: true }));
+    aplicacion.forEach(a => fila(`Cobro del ${fmtFechaCorta(a.fecha)}`, a.valor, { sub: true }));
     if (aplicadoSinPeriodo) fila("Saldo a favor (próximos cobros)", aplicadoSinPeriodo, { sub: true });
   }
   if (totCapital) {
@@ -229,7 +229,6 @@ export async function imagenRecibo(d) {
       texto(ctx, lab, cx, y + 70, { font: f(30, 500), color: C.sec });
       texto(ctx, val, cx, y + 140, { font: f(50, 700, ROUNDED), color: col, max: colW - 24 });
     });
-    texto(ctx, "→", W / 2, y + 136, { font: f(44, 600), color: C.sec, align: "center" });
     linea(ctx, PAD + 24, y + 184, W - PAD - 24);
     texto(ctx, "Nueva cuota mensual", PAD + 24, y + 258, { font: f(32, 500), color: C.sec });
     texto(ctx, money(cuotaDespues), W - PAD - 24, y + 262, { font: f(46, 700, ROUNDED), color: C.accent, align: "right" });
