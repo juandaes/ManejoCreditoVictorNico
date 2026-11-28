@@ -1,6 +1,6 @@
 // Imágenes para compartir (canvas) + navigator.share. Ver specs/compartir y design.md §5.
 // Las imágenes salen en tema claro, 1080 px de ancho y alto según el contenido, para verse bien en WhatsApp.
-import { money, fmtFecha, fmtFechaCorta, fmtTasa } from "./formato.js";
+import { money, fmtFecha, fmtFechaCorta, fmtTasa, etiquetaCuenta } from "./formato.js";
 import { enlaceWhatsApp } from "./recordatorios.js";
 
 const W = 1080, PAD = 72;
@@ -79,7 +79,7 @@ function pie(ctx, y, t) { texto(ctx, t, W / 2, y, { font: f(28), color: C.sec, a
 function tarjeta(ctx, y, h) { ctx.fillStyle = C.card; rrect(ctx, PAD - 24, y, W - (PAD - 24) * 2, h, 36); ctx.fill(); }
 
 /** Nombres de las cuentas (sin repetir) de una lista de movimientos; "" si ninguno tiene cuenta conocida. */
-const cuentasDe = (movs, cuentas) => [...new Set((movs || []).map(m => m.cuentaId && cuentas?.[m.cuentaId]?.nombre).filter(Boolean))].join(" · ");
+const cuentasDe = (movs, cuentas) => [...new Set((movs || []).map(m => m.cuentaId && etiquetaCuenta(cuentas?.[m.cuentaId])).filter(Boolean))].join(" · ");
 const nombreDeudor = (deudor, prestamo) => (deudor?.nombre || "") + (prestamo?.nombre ? " · " + prestamo.nombre : "");
 
 /* ---------- estado de cuenta ---------- */
@@ -421,7 +421,7 @@ export function textoBalance(d) {
       const cu = bc.cuenta || {};
       const tipo = (TIPO_CUENTA[cu.tipo] || TIPO_CUENTA.efectivo)[0];
       const ent = sumaEntradas(bc.entradas), sal = sumaSalidas(bc.salidas);
-      L.push(`• ${cu.nombre} (${tipo}): *${conSigno(bc.saldoFinal)}*${ent || sal ? ` (+${money(ent)} / −${money(sal)})` : ""}`);
+      L.push(`• ${etiquetaCuenta(cu)} (${tipo}): *${conSigno(bc.saldoFinal)}*${ent || sal ? ` (+${money(ent)} / −${money(sal)})` : ""}`);
     }
     L.push(`Total en cuentas: *${conSigno(t.saldo ?? cuentas.reduce((s, bc) => s + (bc.saldoFinal || 0), 0))}*`);
   }
