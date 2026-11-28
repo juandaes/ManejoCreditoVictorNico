@@ -91,15 +91,15 @@ test("varsCobro: vencido y próximo", () => {
   const v = varsCobro(r.vencido[0], DEMO.deudores.d2, DEMO.prestamos.p2);
   assert.equal(v.nombre, "Nico");
   assert.equal(v.periodo, "febrero y marzo 2026");
-  assert.equal(v.valor, "$ 250.000");
-  assert.equal(v.pendiente, "$ 250.000");
+  assert.equal(v.valor, "$\u00A0250.000");
+  assert.equal(v.pendiente, "$\u00A0250.000");
   assert.equal(v.fecha, "10/02/2026");
   const p = varsCobro(r.proximos[0], DEMO.deudores.d2, DEMO.prestamos.p3);
   assert.equal(p.periodo, "marzo 2026");
-  assert.equal(p.valor, "$ 50.000");
+  assert.equal(p.valor, "$\u00A050.000");
   assert.equal(p.fecha, "22/03/2026");
   const msg = mensajeCobro(DEMO.config.plantillaCobro, v);
-  assert.equal(msg, "Hola Nico, te recuerdo el pago de intereses de febrero y marzo 2026: $ 250.000. Total pendiente: $ 250.000.");
+  assert.equal(msg, "Hola Nico, te recuerdo el pago de intereses de febrero y marzo 2026: $\u00A0250.000. Total pendiente: $\u00A0250.000.");
 });
 
 test("generarICS escapa ';' en el nombre", async () => {

@@ -41,7 +41,7 @@
 
 ## 4. Revisión (subagentes)
 - [x] 4.1 Revisión de código centrada en cálculos y fechas (4 hallazgos corregidos)
-- [ ] 4.2 Revisión de UX/accesibilidad con capturas claro/oscuro en 375 px
+- [x] 4.2 Revisión de UX/accesibilidad con capturas claro/oscuro en 375 px (12 mejoras aplicadas)
 - [ ] 4.3 `openspec validate agregar-gestion-creditos --strict` y archivar el cambio
 
 ## 5. Opcional / después

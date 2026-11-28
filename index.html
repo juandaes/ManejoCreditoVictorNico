@@ -48,7 +48,7 @@
   @supports (font:-apple-system-body){ html{font:-apple-system-body} }
   *{box-sizing:border-box}
   body{margin:0;font-family:var(--sans);font-size:1rem;line-height:1.3;background:var(--bg);color:var(--label);
-       -webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;padding-bottom:calc(100px + env(safe-area-inset-bottom));overflow-x:hidden}
+       -webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;padding-bottom:calc(128px + env(safe-area-inset-bottom));overflow-x:hidden}
   body.sheet-open{overflow:hidden}
   .wrap{max-width:640px;margin:0 auto;padding:0 16px}
   [hidden]{display:none!important}
@@ -175,7 +175,7 @@
   .tl .amt{font-family:var(--rounded);font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap;padding-top:5px;text-align:right}
   .tl .amt.ok{color:var(--ok)}
   .tl .amt small{display:block;font-family:var(--sans);font-weight:400;color:var(--secondary);font-size:.75rem}
-  .tl li.future{opacity:.75}
+  .tl li.future .t1{color:var(--secondary)}
   .tl li.mov{padding:0}
   .tl-row{display:flex;gap:12px;align-items:flex-start;width:100%;padding:8px 16px;min-height:60px;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;border-radius:0}
   .tl-row:active{background:var(--fill)}
@@ -203,7 +203,7 @@
   .big-input input::placeholder{color:var(--secondary);opacity:.5}
   .big-input:focus-within{background:none}
   .quick{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:6px 16px 16px}
-  .qchip{border:0;background:var(--fill);color:var(--accent);border-radius:999px;padding:8px 14px;min-height:40px;font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}
+  .qchip{border:0;background:var(--fill);color:var(--accent);border-radius:999px;padding:8px 14px;min-height:44px;font:inherit;font-size:.875rem;font-weight:600;cursor:pointer}
   .qchip:active{opacity:.6}
   textarea{width:100%;min-height:96px;font:inherit;font-size:.9375rem;color:var(--label);background:var(--cell-2);border:0;border-radius:10px;padding:10px 12px;resize:vertical;outline:none}
   textarea:focus{box-shadow:0 0 0 2px var(--accent)}
@@ -214,7 +214,7 @@
   details.adv[open] summary::after{transform:rotate(90deg)}
 
   .seg{display:flex;background:var(--fill);border-radius:10px;padding:2px;gap:2px}
-  .seg button{flex:1;border:0;background:none;font:inherit;font-size:.9375rem;font-weight:500;color:var(--label);border-radius:8px;min-height:40px;cursor:pointer}
+  .seg button{flex:1;border:0;background:none;font:inherit;font-size:.9375rem;font-weight:500;color:var(--label);border-radius:8px;min-height:44px;cursor:pointer}
   .seg button[aria-checked=true]{background:var(--cell);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
   @media (prefers-color-scheme:dark){ .seg button[aria-checked=true]{background:var(--fill-2)} }
   .preview{margin-top:12px;border-radius:12px;padding:12px 14px;background:var(--accent-tint);font-size:.9375rem;line-height:1.45}
@@ -222,7 +222,8 @@
   .preview b{font-family:var(--rounded);font-variant-numeric:tabular-nums}
   .preview .strike{text-decoration:line-through;color:var(--secondary)}
   .vars{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-  .vars .qchip{font-family:var(--mono);font-size:.8125rem;min-height:36px;padding:6px 10px}
+  .vars .qchip{font-family:var(--mono);font-size:.8125rem;min-height:44px;padding:6px 12px}
+  .link-inline{display:inline-flex;align-items:center;min-height:44px;color:var(--accent)}
 
   /* ---- avisos ---- */
   .banner{border-radius:14px;padding:14px 16px;margin-top:12px;font-size:.9375rem;line-height:1.45;background:var(--warn-tint);display:flex;gap:10px;align-items:flex-start}
@@ -286,11 +287,11 @@
   @keyframes mfade{from{background:rgba(0,0,0,0)}}
 
   /* ---- toast ---- */
-  .toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translate(-50%,12px);background:var(--label);color:var(--cell);padding:6px 6px 6px 18px;min-height:48px;border-radius:14px;font-size:.9375rem;font-weight:500;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:80;width:max-content;max-width:min(calc(100vw - 32px),440px);display:flex;align-items:center;gap:8px;box-shadow:0 8px 30px rgba(0,0,0,.18)}
-  .toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+  .toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translate(-50%,12px);background:var(--label);color:var(--cell);padding:6px 6px 6px 18px;min-height:48px;border-radius:14px;font-size:.9375rem;font-weight:500;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s,transform .2s,visibility 0s .2s;z-index:80;width:max-content;max-width:min(calc(100vw - 32px),440px);display:flex;align-items:center;gap:8px;box-shadow:0 8px 30px rgba(0,0,0,.18)}
+  .toast.show{opacity:1;visibility:visible;transform:translate(-50%,0);pointer-events:auto;transition:opacity .2s,transform .2s,visibility 0s}
   .toast .msg{padding:8px 0;flex:1}
   .toast:not(:has(button)){padding-right:18px}
-  .toast button{border:0;background:none;color:var(--accent-on-dark,#7FB2FF);font:inherit;font-weight:700;min-height:40px;padding:0 12px;border-radius:10px;cursor:pointer}
+  .toast button{border:0;background:none;color:var(--accent-on-dark,#7FB2FF);font:inherit;font-weight:700;min-height:44px;padding:0 12px;border-radius:10px;cursor:pointer}
   @media (prefers-color-scheme:dark){ .toast button{color:#1F5FBF} }
 
   @media (prefers-reduced-motion:reduce){
@@ -300,6 +301,7 @@
     details.adv summary::after{transition:none}
   }
   @media (min-width:700px){
+    body{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
     .sheet{border-radius:16px;margin-bottom:24px}
     .modal{align-items:center}
   }
@@ -310,7 +312,7 @@
 <header class="nav">
   <div class="wrap">
     <div class="nav-top" id="nav-top"></div>
-    <h1 id="view-title">Por cobrar</h1>
+    <h1 id="view-title" tabindex="-1">Por cobrar</h1>
     <div class="sub-title" id="sub-title"><span id="conn-dot" class="dot wait" aria-hidden="true"></span><span id="conn-txt" role="status">Conectando…</span></div>
   </div>
 </header>
@@ -714,18 +716,27 @@ function vistaAjustes() {
     <h2 class="grp-h">Mensaje de cobro (WhatsApp)</h2>
     <div class="card"><div class="frow stack"><label for="s-plantilla">Plantilla</label><textarea id="s-plantilla" name="plantillaCobro">${esc(c.plantillaCobro)}</textarea>
       <div class="vars" role="group" aria-label="Insertar variable">${["{nombre}","{periodo}","{valor}","{pendiente}","{fecha}"].map(v => `<button type="button" class="qchip" data-act="ins-var" data-v="${v}">${v}</button>`).join("")}</div></div></div>
-    <p class="grp-f" id="s-preview-wrap">Vista previa: <span id="s-preview"></span></p>
+    <p class="grp-f" id="s-preview-wrap"><span id="s-preview-lbl">Vista previa:</span> <span id="s-preview"></span></p>
     <button class="btn block" type="submit">Guardar ajustes</button>
   </form>
   <h2 class="grp-h">Datos</h2>
   <div class="card pad small muted" style="line-height:1.5">${DEMO
-    ? `Estás en <b>modo demo</b>: los datos son de ejemplo y se pierden al recargar. Fecha simulada: ${fmtFecha(HOY)}. <a href="./" style="color:var(--accent)">Abrir la app real</a>`
-    : `Los datos se guardan en Firebase (ruta <code>creditos/main</code>) y se sincronizan entre tus dispositivos. Cualquiera con el enlace de la app puede abrirla. <a href="?demo" style="color:var(--accent)">Probar el modo demo</a>`}</div>`;
+    ? `Estás en <b>modo demo</b>: los datos son de ejemplo y se pierden al recargar. Fecha simulada: ${fmtFecha(HOY)}. <a href="./" class="link-inline">Abrir la app real</a>`
+    : `Los datos se guardan en Firebase (ruta <code>creditos/main</code>) y se sincronizan entre tus dispositivos. Cualquiera con el enlace de la app puede abrirla. <a href="?demo" class="link-inline">Probar el modo demo</a>`}</div>`;
   return { titulo: "Ajustes", top: "", html };
 }
 function previewPlantilla() {
   const t = $("#s-plantilla"); if (!t) return;
-  try { $("#s-preview").textContent = mensajeCobro(t.value, { nombre: "Victor", periodo: "marzo 2026", valor: money(120000), pendiente: money(240000), fecha: "15/03/2026" }); }
+  let vars = null;
+  try {
+    const g = calcular().grupos;
+    const cb = [...(g?.vencido || []), ...(g?.hoy || []), ...(g?.proximos || [])][0];
+    if (cb) { const p = datos.prestamos[cb.prestamoId]; vars = varsCobro(cb, deudorDe(p), p); }
+  } catch (e) { console.error(e); }
+  const ejemplo = !vars;
+  if (ejemplo) vars = { nombre: "Ana", periodo: "marzo 2026", valor: money(120000), pendiente: money(120000), fecha: "15/03/2026" };
+  $("#s-preview-lbl").textContent = ejemplo ? "Ejemplo:" : "Vista previa:";
+  try { $("#s-preview").textContent = mensajeCobro(t.value, vars); }
   catch { $("#s-preview").textContent = ""; }
 }
 
@@ -735,13 +746,14 @@ function previewPlantilla() {
 const sheets = [];
 function openSheet({ html, label, cls = "", onClose, init }) {
   const opener = document.activeElement;
+  const openerSel = selectorDe(opener);
   const m = document.createElement("div");
   m.className = "modal";
   m.innerHTML = `<div class="sheet ${cls}" role="dialog" aria-modal="true" aria-label="${esc(label)}">${html}</div>`;
   $("#sheet-root").appendChild(m);
   document.body.classList.add("sheet-open");
   $("#main").inert = true; $("nav.tabs").inert = true; $("header.nav").inert = true;
-  const s = { m, opener, onClose };
+  const s = { m, opener, openerSel, onClose };
   sheets.push(s);
   m.addEventListener("click", ev => { if (ev.target === m) closeSheet(s); });
   init?.(m.firstElementChild, s);
@@ -756,7 +768,21 @@ function closeSheet(s = sheets.at(-1)) {
   s.m.remove();
   if (!sheets.length) { document.body.classList.remove("sheet-open"); $("#main").inert = false; $("nav.tabs").inert = false; $("header.nav").inert = false; }
   s.onClose?.();
-  if (s.opener?.isConnected) s.opener.focus({ preventScroll: true });
+  if (s.opener?.isConnected && s.opener !== document.body) s.opener.focus({ preventScroll: true });
+  // Si la vista se vuelve a pintar (onDatos llega después), el botón se reemplaza: buscar el equivalente o el título.
+  const reenfocar = () => {
+    if (sheets.length) return;
+    if (document.activeElement && document.activeElement !== document.body && document.activeElement.isConnected) return;
+    const el = (s.openerSel && document.querySelector(s.openerSel)) || $("#view-title");
+    el?.focus({ preventScroll: true });
+  };
+  reenfocar(); setTimeout(reenfocar, 60); setTimeout(reenfocar, 300);
+}
+function selectorDe(el) {
+  if (!el || el === document.body || !el.isConnected) return null;
+  if (el.id) return "#" + CSS.escape(el.id);
+  const attrs = ["data-act", "data-id", "data-tipo", "data-v"].filter(a => el.hasAttribute(a)).map(a => `[${a}="${CSS.escape(el.getAttribute(a))}"]`).join("");
+  return attrs ? el.tagName.toLowerCase() + attrs : null;
 }
 function closeAllSheets() { while (sheets.length) closeSheet(sheets.at(-1)); }
 document.addEventListener("keydown", ev => {
@@ -798,8 +824,9 @@ function toast(msg, accion) {
   t.innerHTML = `<span class="msg">${esc(msg)}</span>${accion ? `<button type="button">${esc(accion.label)}</button>` : ""}`;
   if (accion) t.querySelector("button").onclick = () => { t.classList.remove("show"); accion.fn(); };
   t.classList.add("show");
-  clearTimeout(toastT);
-  toastT = setTimeout(() => t.classList.remove("show"), accion ? 6000 : 2600);
+  const dur = accion ? (matchMedia("(min-width:700px)").matches ? 12000 : 9000) : 2600;
+  const programar = ms => { clearTimeout(toastT); toastT = setTimeout(() => { if (t.matches(":hover,:focus-within")) programar(1500); else t.classList.remove("show"); }, ms); };
+  programar(dur);
 }
 const fail = e => { console.error(e); toast("Error: " + (e?.message || e)); };
 
@@ -840,7 +867,7 @@ function formDeudor(id, alGuardar) {
   openSheet({ label: d ? "Editar deudor" : "Nuevo deudor",
     html: `<form novalidate>${sheetBar(d ? "Editar deudor" : "Nuevo deudor")}
       <div class="card" style="margin-top:8px">
-        <div class="frow"><label for="f-nombre">Nombre</label><input id="f-nombre" name="nombre" value="${esc(d?.nombre || "")}" placeholder="Victor" autocomplete="off" required autofocus></div>
+        <div class="frow"><label for="f-nombre">Nombre</label><input id="f-nombre" name="nombre" value="${esc(d?.nombre || "")}" placeholder="Nombre de la persona" autocomplete="off" required autofocus></div>
         <div class="frow"><label for="f-tel">WhatsApp</label><input id="f-tel" name="telefono" type="tel" inputmode="tel" value="${esc(d?.telefono || "")}" placeholder="300 123 4567" autocomplete="off"></div>
       </div>
       <p class="grp-f">El número se usa para enviar recordatorios por WhatsApp. Si no tiene +, se asume Colombia (+57).</p>
@@ -892,6 +919,8 @@ function formPrestamo({ id, deudorId } = {}) {
         const cap = parseMoney(f.capitalInicial.value), t = parseTasa(f.tasaMensual.value);
         const box = $("#p-prev", el);
         if (!cap || !Number.isFinite(t)) { box.innerHTML = "Escribe el capital y la tasa para ver la cuota mensual."; return; }
+        const ev = M.validarPrestamo({ deudorId: "x", capitalInicial: cap, tasaMensual: t, fechaDesembolso: f.fechaDesembolso.value || HOY });
+        if (ev.capitalInicial || ev.tasaMensual) { box.innerHTML = esc(ev.tasaMensual ? "Corrige la tasa para ver la cuota mensual." : "Corrige el capital para ver la cuota mensual."); return; }
         const cuota = M.cuotaDe(cap, t);
         const fpc = f.fechaPrimerCobro.value || f.fechaDesembolso.value;
         box.innerHTML = `Cuota de interés: <b>${money(cuota)}</b> al mes<br><span class="small">Primer cobro el ${fmtFecha(fpc)}; luego el día ${+fpc.slice(8)} de cada mes.</span>`;
@@ -1014,7 +1043,7 @@ function formPago(prestamoId, movId) {
         chipsQuick(e, fecha);
         hint.textContent = tipo === "capital" ? `Capital vigente: ${money(M.capitalEn(p, base, fecha))}` : e.interesPendiente ? `Interés pendiente: ${money(e.interesPendiente)}` : `Cuota mensual: ${money(e.cuotaActual)}`;
         if (tipo === "mixto" && !splitManual) {
-          try { const pr = M.proponerMixto(p, base, valor, fecha, HOY); f.splitInteres.value = pr.interes ? nfMiles.format(pr.interes) : ""; f.splitCapital.value = pr.capital ? nfMiles.format(pr.capital) : (pr.sobrante ? "" : "");
+          try { const pr = M.proponerMixto(p, base, valor, fecha, HOY); f.splitInteres.value = nfMiles.format(pr.interes || 0); f.splitCapital.value = pr.capital ? nfMiles.format(pr.capital) : (pr.sobrante ? "" : "");
             if (pr.sobrante > 0) { mostrar("danger", `El pago supera el interés pendiente más todo el capital por ${money(pr.sobrante)}.`); estadoValido = false; return sync(); } } catch (er) { console.error(er); }
         }
         const lista = movsNuevos(valor, fecha);
@@ -1045,8 +1074,8 @@ function formPago(prestamoId, movId) {
       const mostrar = (cls, html) => { prevBox.hidden = !html; prevBox.className = "preview " + (cls === "ok" ? "" : cls); prevBox.innerHTML = html; };
       const sync = () => { saveBtn.disabled = !estadoValido; saveTop.disabled = !estadoValido; };
       bindMoney(f.valor, () => { splitManual = false; actualizar(); });
-      bindMoney(f.splitInteres, () => { splitManual = true; const t = parseMoney(f.valor.value), vi = parseMoney(f.splitInteres.value); f.splitCapital.value = t - vi > 0 ? nfMiles.format(t - vi) : ""; actualizar(); });
-      bindMoney(f.splitCapital, () => { splitManual = true; const t = parseMoney(f.valor.value), vc = parseMoney(f.splitCapital.value); f.splitInteres.value = t - vc > 0 ? nfMiles.format(t - vc) : ""; actualizar(); });
+      bindMoney(f.splitInteres, () => { splitManual = true; const t = parseMoney(f.valor.value), vi = parseMoney(f.splitInteres.value); f.splitCapital.value = nfMiles.format(Math.max(0, t - vi)); actualizar(); });
+      bindMoney(f.splitCapital, () => { splitManual = true; const t = parseMoney(f.valor.value), vc = parseMoney(f.splitCapital.value); f.splitInteres.value = nfMiles.format(Math.max(0, t - vc)); actualizar(); });
       f.fecha.addEventListener("change", actualizar);
       quick.addEventListener("click", ev => { const b = ev.target.closest("[data-v]"); if (b) { setMoney(f.valor, +b.dataset.v); f.valor.focus(); } });
       $$(".seg button", el).forEach(b => b.addEventListener("click", () => setTipo(b.dataset.tipo)));

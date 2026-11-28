@@ -2,7 +2,7 @@
 const nf = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0 });
 
 /** 1234567 → "$ 1.234.567" */
-export const money = n => "$ " + nf.format(Math.round(n || 0));
+export const money = n => "$\u00A0" + nf.format(Math.round(n || 0));
 /** "2026-01-15" → "15/01/2026" */
 export const fmtFecha = iso => (iso ? iso.split("-").reverse().join("/") : "—");
 const MESES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
