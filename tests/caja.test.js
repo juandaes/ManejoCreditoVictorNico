@@ -226,3 +226,10 @@ test("validarOperacion avisa si la salida deja negativa una fecha posterior", as
   const r = validarOperacion({ tipo: "retiro", fecha: "2026-02-25", valor: 1100000, cuentaId: "c2" }, DEMO);
   assert.match(r.advertencia, /300\.000\) el 1 mar 2026/);
 });
+
+test("balanceCaja: una cuenta archivada va al final aunque siga marcada como principal", async () => {
+  const { balanceCaja } = await import("../js/caja.js");
+  const { DEMO } = await import("../js/demo.js");
+  const datos = { ...DEMO, cuentas: { ...DEMO.cuentas, c1: { ...DEMO.cuentas.c1, archivada: true, principal: true } } };
+  assert.deepEqual(balanceCaja(datos, "2026-03-01", "2026-03-31").cuentas.map(x => x.cuenta.id), ["c2", "c1"]);
+});

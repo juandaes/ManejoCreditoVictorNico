@@ -125,8 +125,9 @@ export function balanceCaja(datos, desde, hasta) {
     if (c.archivada && !rango.length && saldoFinal === 0) continue;
     cuentas.push({ cuenta: c, saldoAnterior, entradas, salidas, saldoFinal, flujos: rango.sort(ordenDesc).map(limpio) });
   }
-  cuentas.sort((a, b) => (!!b.cuenta.principal - !!a.cuenta.principal)
-    || (!!a.cuenta.archivada - !!b.cuenta.archivada)
+  // Archivadas al final; entre las activas, la principal primero.
+  cuentas.sort((a, b) => (!!a.cuenta.archivada - !!b.cuenta.archivada)
+    || (!!b.cuenta.principal - !!a.cuenta.principal)
     || String(a.cuenta.nombre || "").localeCompare(String(b.cuenta.nombre || ""), "es"));
 
   const sinAsignar = { interes: 0, capital: 0, n: 0, movimientos: [] };
