@@ -219,3 +219,10 @@ describe("periodos", () => {
     assert.equal(etiquetaPeriodo("2026-03-05", null), "Desde el 5 mar 2026");
   });
 });
+
+test("validarOperacion avisa si la salida deja negativa una fecha posterior", async () => {
+  const { validarOperacion } = await import("../js/caja.js");
+  const { DEMO } = await import("../js/demo.js");
+  const r = validarOperacion({ tipo: "retiro", fecha: "2026-02-25", valor: 1100000, cuentaId: "c2" }, DEMO);
+  assert.match(r.advertencia, /300\.000\) el 1 mar 2026/);
+});

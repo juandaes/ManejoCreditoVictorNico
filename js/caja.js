@@ -211,8 +211,14 @@ export function validarOperacion(op, datos) {
   if (!Object.keys(e).length && (o.tipo === "retiro" || o.tipo === "traslado")) {
     // Saldo del origen a esa fecha sin contar esta operación (si se está editando).
     const sinEsta = { ...datos, caja: Object.fromEntries(lista(datos?.caja).filter(x => x.id !== o.id).map(x => [x.id, x])) };
-    const saldo = saldoCuenta(sinEsta, o.cuentaId, o.fecha) - o.valor;
-    if (saldo < 0) advertencia = `${datos.cuentas[o.cuentaId].nombre} quedará con saldo negativo (−${money(-saldo)}) el ${fmtFechaCorta(o.fecha)}.`;
+    // Se revisa el día de la operación y cada fecha posterior con flujos en esa cuenta: una salida hoy puede dejar
+    // negativa una salida que ya estaba registrada más adelante.
+    const conEsta = { ...sinEsta, caja: { ...sinEsta.caja, __op: { ...o, id: "__op" } } };
+    const fechas = [...new Set([o.fecha, ...todosLosFlujos(conEsta).filter(f => f.cuentaId === o.cuentaId && f.fecha > o.fecha).map(f => f.fecha)])].sort();
+    for (const f of fechas) {
+      const saldo = saldoCuenta(conEsta, o.cuentaId, f);
+      if (saldo < 0) { advertencia = `${datos.cuentas[o.cuentaId].nombre} quedará con saldo negativo (−${money(-saldo)}) el ${fmtFechaCorta(f)}.`; break; }
+    }
   }
   return { errores: e, advertencia };
 }
