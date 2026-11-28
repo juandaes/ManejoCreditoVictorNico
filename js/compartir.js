@@ -78,22 +78,29 @@ function pie(ctx, y, t) { texto(ctx, t, W / 2, y, { font: f(28), color: C.sec, a
 /** Tarjeta blanca de la altura h. */
 function tarjeta(ctx, y, h) { ctx.fillStyle = C.card; rrect(ctx, PAD - 24, y, W - (PAD - 24) * 2, h, 36); ctx.fill(); }
 
+/** Nombres de las cuentas (sin repetir) de una lista de movimientos; "" si ninguno tiene cuenta conocida. */
+const cuentasDe = (movs, cuentas) => [...new Set((movs || []).map(m => m.cuentaId && cuentas?.[m.cuentaId]?.nombre).filter(Boolean))].join(" · ");
 const nombreDeudor = (deudor, prestamo) => (deudor?.nombre || "") + (prestamo?.nombre ? " · " + prestamo.nombre : "");
 
 /* ---------- estado de cuenta ---------- */
 const MAX_PERIODOS = 8;
 
 /**
- * @param {{deudor, prestamo, estado: import('./tipos.js').EstadoPrestamo, config, hoy:string}} d
+ * @param {{deudor, prestamo, estado: import('./tipos.js').EstadoPrestamo, config, hoy:string,
+ *          cuentas?: Object<string, import('./tipos.js').Cuenta>, movimientos?: import('./tipos.js').Movimiento[]}} d
+ *   Con `cuentas` y `movimientos` muestra dónde se recibió el último pago.
  * @returns {Promise<Blob>} PNG 1080 px de ancho, tema claro
  */
 export async function imagenEstadoCuenta(d) {
-  const { deudor, prestamo, estado, config = {}, hoy } = d;
+  const { deudor, prestamo, estado, config = {}, hoy, cuentas, movimientos = [] } = d;
+  const ultimo = [...movimientos].filter(m => !prestamo?.id || m.prestamoId === prestamo.id)
+    .sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.createdAt || 0) - (a.createdAt || 0))[0];
+  const ultimoEn = ultimo ? cuentasDe([ultimo], cuentas) : "";
   const periodos = (estado.periodos || []).slice(-MAX_PERIODOS).reverse();
   const ocultos = (estado.periodos || []).length - periodos.length;
   const filaH = 96;
   const tablaH = 100 + Math.max(periodos.length, 1) * filaH + (ocultos > 0 ? 60 : 0) + 24;
-  const h = 248 + 40 + 330 + 32 + 400 + 32 + tablaH + 32 + 200 + 120;
+  const h = 248 + 40 + 330 + 32 + 400 + 32 + tablaH + 32 + 200 + 120 + (ultimoEn ? 70 : 0);
   const c = crearCanvas(h), ctx = c.getContext("2d");
 
   let y = encabezado(ctx, h, "Estado de cuenta", nombreDeudor(deudor, prestamo), `Corte ${fmtFechaCorta(hoy)}`) + 40;
@@ -158,6 +165,7 @@ export async function imagenEstadoCuenta(d) {
   texto(ctx, sub, PAD + 24, y + 140, { font: f(30), color: C.sec });
   texto(ctx, money(estado.interesPendiente), W - PAD - 24, y + 124, { font: f(64, 700, ROUNDED), color: totCol, align: "right" });
   y += 200;
+  if (ultimoEn) { texto(ctx, `Último pago (${fmtFechaCorta(ultimo.fecha)}) recibido en: ${ultimoEn}`, PAD, y + 64, { font: f(30), color: C.sec, max: W - PAD * 2 }); y += 70; }
 
   pie(ctx, y + 76, [config.prestamista && `Prestamista: ${config.prestamista}`, `Generado el ${fmtFecha(hoy)}`].filter(Boolean).join(" · "));
   return aBlob(c);
@@ -167,11 +175,13 @@ export async function imagenEstadoCuenta(d) {
 
 /**
  * @param {{deudor, prestamo, movimientos: import('./tipos.js').Movimiento[], aplicacion:{fecha:string,valor:number}[],
- *          capitalAntes:number, capitalDespues:number, cuotaAntes:number, cuotaDespues:number, config}} d
+ *          capitalAntes:number, capitalDespues:number, cuotaAntes:number, cuotaDespues:number, config,
+ *          cuentas?: Object<string, import('./tipos.js').Cuenta>}} d   Con `cuentas` muestra "Recibido en: <nombre>".
  * @returns {Promise<Blob>}
  */
 export async function imagenRecibo(d) {
-  const { deudor, prestamo, movimientos = [], aplicacion = [], capitalAntes, capitalDespues, cuotaAntes, cuotaDespues, config = {} } = d;
+  const { deudor, prestamo, movimientos = [], aplicacion = [], capitalAntes, capitalDespues, cuotaAntes, cuotaDespues, config = {}, cuentas } = d;
+  const recibidoEn = cuentasDe(movimientos, cuentas);
   const intereses = movimientos.filter(m => m.tipo === "interes");
   const abonos = movimientos.filter(m => m.tipo === "capital");
   const totInteres = intereses.reduce((s, m) => s + m.valor, 0);
@@ -186,7 +196,7 @@ export async function imagenRecibo(d) {
   const detalleFilas = (totInteres ? 1 + aplicacion.length + (aplicadoSinPeriodo ? 1 : 0) : 0) + (totCapital ? 1 : 0);
   const detalleH = 100 + detalleFilas * filaH + 20;
   const capH = totCapital ? 320 : 170;
-  const extraH = (refs ? 80 : 0) + (notas ? 80 : 0);
+  const extraH = (recibidoEn ? 80 : 0) + (refs ? 80 : 0) + (notas ? 80 : 0);
   const h = 248 + 40 + 330 + 32 + detalleH + 32 + capH + 32 + extraH + 120;
   const c = crearCanvas(h), ctx = c.getContext("2d");
 
@@ -244,6 +254,7 @@ export async function imagenRecibo(d) {
   }
   y += capH + 32;
 
+  if (recibidoEn) { texto(ctx, `Recibido en: ${recibidoEn}`, PAD, y + 40, { font: f(30, 600), color: C.label, max: W - PAD * 2 }); y += 80; }
   if (refs) { texto(ctx, `Referencia: ${refs}`, PAD, y + 40, { font: f(30), color: C.sec, max: W - PAD * 2 }); y += 80; }
   if (notas) { texto(ctx, `Nota: ${notas}`, PAD, y + 40, { font: f(30), color: C.sec, max: W - PAD * 2 }); y += 80; }
 
@@ -292,9 +303,132 @@ export function textoEstadoCuenta(d) {
   return partes.join(" ");
 }
 
-// ---- Caja (contratos; implementación: subagente "compartir") ----
-/** Imagen del balance. @param {{balance: import('./caja.js').Balance, etiqueta:string, config, hoy:string}} d @returns {Promise<Blob>} */
-export async function imagenBalance(d) { throw new Error("TODO"); }
-/** Texto para WhatsApp del balance (mismo parámetro). */
-export function textoBalance(d) { throw new Error("TODO"); }
-// imagenRecibo/imagenEstadoCuenta reciben además `cuentas` (Object<string,Cuenta>) para mostrar "Recibido en: <nombre>".
+/* ---------- balance de caja ---------- */
+
+const TIPO_CUENTA = { banco: ["Banco", "#0A5FB4", "#E4EEF9"], efectivo: ["Efectivo", C.accent, C.accentTint] };
+const sumaEntradas = e => (e?.interes || 0) + (e?.capital || 0) + (e?.ingresos || 0) + (e?.trasladosEntrada || 0);
+const sumaSalidas = s => (s?.desembolsos || 0) + (s?.retiros || 0) + (s?.trasladosSalida || 0);
+const conSigno = v => (v < 0 ? "−" : "") + money(Math.abs(v));
+
+/**
+ * Imagen del balance de recaudo (tema claro, 1080 px).
+ * @param {{balance: import('./caja.js').Balance, etiqueta:string, config, hoy:string}} d
+ * @returns {Promise<Blob>}
+ */
+export async function imagenBalance(d) {
+  const { balance, etiqueta = "", config = {}, hoy } = d;
+  const t = balance.totales || {};
+  const cuentas = balance.cuentas || [];
+  const sa = balance.sinAsignar || { interes: 0, capital: 0, n: 0 };
+  const hayAsignar = sa.n > 0;
+  const haySalidas = (t.desembolsos || 0) > 0 || (t.retiros || 0) > 0;
+
+  const filaH = 132;
+  const cuentasH = 100 + Math.max(cuentas.length, 1) * filaH + 120;
+  const sinH = hayAsignar ? 180 : 0;
+  const salidasFilas = ((t.desembolsos || 0) > 0 ? 1 : 0) + ((t.retiros || 0) > 0 ? 1 : 0);
+  const salidasH = haySalidas ? 100 + salidasFilas * 72 + 24 : 0;
+  const h = 248 + 40 + 400 + 32 + cuentasH + 32 + (sinH ? sinH + 32 : 0) + (salidasH ? salidasH + 32 : 0) + 110;
+  const c = crearCanvas(h), ctx = c.getContext("2d");
+
+  let y = encabezado(ctx, h, "Balance de recaudo", etiqueta, config.prestamista || "") + 40;
+
+  // Recaudado
+  tarjeta(ctx, y, 400);
+  texto(ctx, "Recaudado en el periodo", PAD + 24, y + 76, { font: f(34, 500), color: C.sec });
+  texto(ctx, money(t.recaudado ?? ((t.interes || 0) + (t.capital || 0))), PAD + 24, y + 186, { font: f(96, 700, ROUNDED), color: C.accent, max: W - PAD * 2 - 48 });
+  linea(ctx, PAD + 24, y + 236, W - PAD - 24);
+  const colW = (W - PAD * 2 - 48) / 2;
+  [["Intereses", t.interes || 0], ["Abonos a capital", t.capital || 0]].forEach(([lab, val], i) => {
+    const cx = PAD + 24 + i * (colW + 24);
+    texto(ctx, lab, cx, y + 296, { font: f(30, 500), color: C.sec });
+    texto(ctx, money(val), cx, y + 360, { font: f(48, 700, ROUNDED), max: colW - 24 });
+  });
+  ctx.fillStyle = C.sep; ctx.fillRect(W / 2 - 1, y + 260, 2, 120);
+  y += 400 + 32;
+
+  // Cuentas
+  tarjeta(ctx, y, cuentasH);
+  texto(ctx, "Dónde está el dinero", PAD + 24, y + 70, { font: f(36, 700) });
+  const alCierre = balance.hasta && hoy && balance.hasta < hoy;
+  texto(ctx, alCierre ? `Saldo al ${fmtFechaCorta(balance.hasta)}` : "Saldo hoy", W - PAD - 24, y + 70, { font: f(28), color: C.sec, align: "right" });
+  let ry = y + 100;
+  if (!cuentas.length) texto(ctx, "Aún no hay cuentas registradas", PAD + 24, ry + 70, { font: f(32), color: C.sec });
+  cuentas.forEach((bc, i) => {
+    if (i > 0) linea(ctx, PAD + 24, ry, W - PAD - 24);
+    const cu = bc.cuenta || {};
+    const [tl, tc, tt] = TIPO_CUENTA[cu.tipo] || TIPO_CUENTA.efectivo;
+    const wChip = chip(ctx, tl, PAD + 24, ry + 22, tc, tt, { size: 24 });
+    const nombre = cu.nombre + (cu.archivada ? " (archivada)" : "");
+    texto(ctx, nombre, PAD + 24 + wChip + 16, ry + 56, { font: f(34, 600), max: W - PAD * 2 - wChip - 400 });
+    if (cu.detalle) texto(ctx, cu.detalle, PAD + 24, ry + 106, { font: f(26), color: C.sec, max: W - PAD * 2 - 400 });
+    texto(ctx, conSigno(bc.saldoFinal), W - PAD - 24, ry + 60, { font: f(44, 700, ROUNDED), color: bc.saldoFinal < 0 ? C.danger : C.label, align: "right" });
+    const ent = sumaEntradas(bc.entradas), sal = sumaSalidas(bc.salidas);
+    const mov = ent || sal ? `+${money(ent)} · −${money(sal)}` : "Sin movimientos";
+    texto(ctx, mov, W - PAD - 24, ry + 106, { font: f(26), color: C.sec, align: "right" });
+    ry += filaH;
+  });
+  linea(ctx, PAD + 24, ry + 8, W - PAD - 24);
+  texto(ctx, "Total en cuentas", PAD + 24, ry + 82, { font: f(34, 600) });
+  const totSaldo = t.saldo ?? cuentas.reduce((s, bc) => s + (bc.saldoFinal || 0), 0);
+  texto(ctx, conSigno(totSaldo), W - PAD - 24, ry + 86, { font: f(50, 700, ROUNDED), color: totSaldo < 0 ? C.danger : C.accent, align: "right" });
+  y += cuentasH + 32;
+
+  // Sin asignar
+  if (hayAsignar) {
+    ctx.fillStyle = C.pendingTint; rrect(ctx, PAD - 24, y, W - (PAD - 24) * 2, sinH, 36); ctx.fill();
+    texto(ctx, "Sin asignar", PAD + 24, y + 76, { font: f(34, 600), color: C.pending });
+    texto(ctx, `${sa.n} ${sa.n === 1 ? "pago" : "pagos"} sin cuenta registrada`, PAD + 24, y + 130, { font: f(28), color: C.sec });
+    texto(ctx, money((sa.interes || 0) + (sa.capital || 0)), W - PAD - 24, y + 110, { font: f(56, 700, ROUNDED), color: C.pending, align: "right" });
+    y += sinH + 32;
+  }
+
+  // Salidas del periodo
+  if (haySalidas) {
+    tarjeta(ctx, y, salidasH);
+    texto(ctx, "Salidas del periodo", PAD + 24, y + 70, { font: f(36, 700) });
+    let sy = y + 100;
+    const fila = (lab, val) => {
+      texto(ctx, lab, PAD + 24, sy + 48, { font: f(32), color: C.label });
+      texto(ctx, "−" + money(val), W - PAD - 24, sy + 48, { font: f(34, 700, ROUNDED), color: C.danger, align: "right" });
+      sy += 72;
+    };
+    if (t.desembolsos > 0) fila("Préstamos desembolsados", t.desembolsos);
+    if (t.retiros > 0) fila("Retiros y gastos", t.retiros);
+    y += salidasH + 32;
+  }
+
+  pie(ctx, y + 60, `Generado el ${fmtFecha(hoy)}`);
+  return aBlob(c);
+}
+
+/** Texto para WhatsApp del balance (mismo parámetro que imagenBalance). Usa *negritas* de WhatsApp. */
+export function textoBalance(d) {
+  const { balance, etiqueta = "", config = {} } = d;
+  const t = balance.totales || {};
+  const sa = balance.sinAsignar || { interes: 0, capital: 0, n: 0 };
+  const L = [];
+  L.push(`*Balance de recaudo*${etiqueta ? " — " + etiqueta : ""}`);
+  L.push(`Recaudado: *${money(t.recaudado ?? ((t.interes || 0) + (t.capital || 0)))}*`);
+  L.push(`• Intereses: ${money(t.interes || 0)}`);
+  L.push(`• Abonos a capital: ${money(t.capital || 0)}`);
+  if (sa.n > 0) L.push(`• Sin asignar: ${money((sa.interes || 0) + (sa.capital || 0))} (${sa.n} ${sa.n === 1 ? "pago" : "pagos"})`);
+  const cuentas = balance.cuentas || [];
+  if (cuentas.length) {
+    const alCierre = balance.hasta && d.hoy && balance.hasta < d.hoy;
+    L.push("", alCierre ? `*Saldo por cuenta al ${fmtFecha(balance.hasta)}*` : "*Saldo por cuenta*");
+    for (const bc of cuentas) {
+      const cu = bc.cuenta || {};
+      const tipo = (TIPO_CUENTA[cu.tipo] || TIPO_CUENTA.efectivo)[0];
+      const ent = sumaEntradas(bc.entradas), sal = sumaSalidas(bc.salidas);
+      L.push(`• ${cu.nombre} (${tipo}): *${conSigno(bc.saldoFinal)}*${ent || sal ? ` (+${money(ent)} / −${money(sal)})` : ""}`);
+    }
+    L.push(`Total en cuentas: *${conSigno(t.saldo ?? cuentas.reduce((s, bc) => s + (bc.saldoFinal || 0), 0))}*`);
+  }
+  const sal = [];
+  if (t.desembolsos > 0) sal.push(`préstamos ${money(t.desembolsos)}`);
+  if (t.retiros > 0) sal.push(`retiros y gastos ${money(t.retiros)}`);
+  if (sal.length) L.push("", `Salidas del periodo: ${sal.join(", ")}`);
+  if (config.prestamista) L.push("", `— ${config.prestamista}`);
+  return L.join("\n");
+}
