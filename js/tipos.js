@@ -25,6 +25,7 @@
  * @property {string} [nombre]
  * @property {string} [notas]
  * @property {boolean} [cerrado]           Archivado manualmente
+ * @property {string|null} [cuentaId]     Cuenta de donde salió el desembolso (null = no se registra salida)
  * @property {number} createdAt
  *
  * @typedef {Object} Movimiento
@@ -36,6 +37,7 @@
  * @property {string} [referencia]
  * @property {string} [nota]
  * @property {string|null} [grupoId]       Une las partes de un pago mixto
+ * @property {string|null} [cuentaId]      Cuenta donde se recibió el pago (null/ausente = sin asignar)
  * @property {number} createdAt
  *
  * @typedef {Object} Datos                 Estado completo que entrega datos.js (objetos indexados por id; cada valor incluye su id)
@@ -43,6 +45,29 @@
  * @property {Object<string,Deudor>} deudores
  * @property {Object<string,Prestamo>} prestamos
  * @property {Object<string,Movimiento>} movimientos
+ * @property {Object<string,Cuenta>} cuentas
+ * @property {Object<string,OperacionCaja>} caja
+ *
+ * @typedef {Object} Cuenta
+ * @property {string} id
+ * @property {string} nombre               "Bancolombia ahorros", "Efectivo casa"
+ * @property {"banco"|"efectivo"} tipo
+ * @property {string} [detalle]            Banco: entidad / nº; efectivo: dónde se guarda
+ * @property {number} saldoInicial         Entero, puede ser 0
+ * @property {string} fechaSaldoInicial    Desde cuándo cuenta el saldo inicial
+ * @property {boolean} [principal]
+ * @property {boolean} [archivada]
+ * @property {number} createdAt
+ *
+ * @typedef {Object} OperacionCaja
+ * @property {string} id
+ * @property {"retiro"|"ingreso"|"traslado"} tipo
+ * @property {string} fecha
+ * @property {number} valor
+ * @property {string} cuentaId             Origen (retiro, traslado) o destino (ingreso)
+ * @property {string} [cuentaDestinoId]    Solo traslado
+ * @property {string} [concepto]
+ * @property {number} createdAt
  *
  * @typedef {Object} Periodo
  * @property {number} k                    0, 1, 2…

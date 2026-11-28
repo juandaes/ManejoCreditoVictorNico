@@ -291,3 +291,10 @@ export function textoEstadoCuenta(d) {
   if (estado.proximoCobro) partes.push(`Próximo cobro: ${money(estado.proximoCobro.porPagar)} el ${fmtFecha(estado.proximoCobro.fecha)}.`);
   return partes.join(" ");
 }
+
+// ---- Caja (contratos; implementación: subagente "compartir") ----
+/** Imagen del balance. @param {{balance: import('./caja.js').Balance, etiqueta:string, config, hoy:string}} d @returns {Promise<Blob>} */
+export async function imagenBalance(d) { throw new Error("TODO"); }
+/** Texto para WhatsApp del balance (mismo parámetro). */
+export function textoBalance(d) { throw new Error("TODO"); }
+// imagenRecibo/imagenEstadoCuenta reciben además `cuentas` (Object<string,Cuenta>) para mostrar "Recibido en: <nombre>".

@@ -249,3 +249,15 @@ export async function restaurar(snapshot) {
 export async function guardarConfig(config) {
   await requerirBackend().aplicar({ config: limpiar({ ...CONFIG_DEFECTO, ...arbol.config, ...config }) });
 }
+
+// ---- Caja (contratos; implementación: subagente "datos") ----
+// Datos ahora incluye `cuentas` y `caja` (objetos indexados por id, con id dentro). guardarMovimientos/guardarPrestamo
+// guardan `cuentaId` tal como venga (null = sin asignar).
+/** Crea o actualiza. Si principal=true, desmarca las demás en la misma escritura. @returns {Promise<string>} id */
+export async function guardarCuenta(cuenta) { throw new Error("TODO"); }
+/** Borra solo si no está en uso (ver caja.cuentaEnUso); si está en uso lanza Error("La cuenta tiene movimientos; archívala"). @returns {Promise<Object>} snapshot */
+export async function eliminarCuenta(id) { throw new Error("TODO"); }
+/** @returns {Promise<string>} id */
+export async function guardarOperacion(op) { throw new Error("TODO"); }
+/** @returns {Promise<Object>} snapshot */
+export async function eliminarOperacion(id) { throw new Error("TODO"); }
