@@ -135,7 +135,9 @@ export function estadoPrestamo(prestamo, movs, hoy, opts = {}) {
     if (cap > 0) proximoCobro = { fecha, cuota: cuotaDe(cap, prestamo.tasaMensual) };
   }
   // El próximo cobro ya está cubierto si el saldo a favor alcanza su cuota.
-  const proximoCubierto = proximoCobro && futuros.length && futuros[0].fecha === proximoCobro.fecha && futuros[0].saldo === 0;
+  // porPagar = cuota del próximo cobro menos el saldo a favor que ya se le aplicó.
+  if (proximoCobro) proximoCobro.porPagar = futuros.length && futuros[0].fecha === proximoCobro.fecha ? futuros[0].saldo : proximoCobro.cuota;
+  const proximoCubierto = proximoCobro && proximoCobro.porPagar === 0;
   let estado = "al-dia";
   if (capitalPendiente <= 0 && interesPendiente === 0) estado = "pagado";
   else if (interesVencido > 0) estado = "en-mora";
@@ -203,8 +205,9 @@ export function validarMovimiento(prestamo, movs, mov) {
   return null;
 }
 
-/** @returns {Object<string,string>} errores por campo ({} si es válido) */
-export function validarPrestamo(prestamo) {
+/** Valida un préstamo. Si se pasan sus movimientos (al editar), verifica que sigan siendo válidos con los datos nuevos.
+ * @returns {Object<string,string>} errores por campo ({} si es válido) */
+export function validarPrestamo(prestamo, movs = []) {
   const e = {};
   const p = prestamo || {};
   if (!p.deudorId) e.deudorId = "Elige el deudor.";
@@ -216,6 +219,15 @@ export function validarPrestamo(prestamo) {
     if (!esFechaValida(p.fechaPrimerCobro)) e.fechaPrimerCobro = "La fecha del primer cobro no es válida.";
     else if (esFechaValida(p.fechaDesembolso) && p.fechaPrimerCobro < p.fechaDesembolso)
       e.fechaPrimerCobro = "El primer cobro no puede ser antes del desembolso.";
+  }
+  const propios = (movs || []).filter(m => !p.id || m.prestamoId === p.id);
+  if (propios.length && !e.capitalInicial) {
+    const abonos = propios.filter(m => m.tipo === "capital").reduce((s, m) => s + m.valor, 0);
+    if (abonos > p.capitalInicial) e.capitalInicial = `Ya hay abonos por ${money(abonos)}; el capital no puede ser menor.`;
+  }
+  if (propios.length && !e.fechaDesembolso) {
+    const primera = propios.map(m => m.fecha).sort()[0];
+    if (primera < p.fechaDesembolso) e.fechaDesembolso = `Hay pagos desde el ${primera.split("-").reverse().join("/")}; el desembolso no puede ser posterior.`;
   }
   return e;
 }

@@ -66,7 +66,7 @@ describe("periodos con interés anticipado (spec)", () => {
   test("sin periodos antes del primer cobro", () => {
     const e = estadoPrestamo(P({ fechaPrimerCobro: "2026-02-15" }), [], "2026-01-20");
     assert.equal(e.periodos.length, 0);
-    assert.deepEqual(e.proximoCobro, { fecha: "2026-02-15", cuota: 200000 });
+    assert.deepEqual(e.proximoCobro, { fecha: "2026-02-15", cuota: 200000, porPagar: 200000 });
   });
 });
 
@@ -185,7 +185,7 @@ describe("datos de ejemplo (js/demo.js)", () => {
     assert.equal(e.capitalPendiente, 6000000);
     assert.equal(e.cuotaActual, 120000);
     assert.equal(e.estado, "al-dia");
-    assert.deepEqual(e.proximoCobro, { fecha: "2026-04-15", cuota: 120000 });
+    assert.deepEqual(e.proximoCobro, { fecha: "2026-04-15", cuota: 120000, porPagar: 120000 });
     assert.equal(e.saldoFavor, 0);
   });
   test("p2: en mora con pago parcial", () => {
@@ -199,7 +199,7 @@ describe("datos de ejemplo (js/demo.js)", () => {
   test("p3: vence pronto", () => {
     const e = demo("p3");
     assert.equal(e.estado, "vence-pronto");
-    assert.deepEqual(e.proximoCobro, { fecha: "2026-03-22", cuota: 50000 });
+    assert.deepEqual(e.proximoCobro, { fecha: "2026-03-22", cuota: 50000, porPagar: 50000 });
   });
 });
 
@@ -283,4 +283,22 @@ test("impactoPago: pago mixto del demo p1 (abono 4M el 15/02)", async () => {
   assert.deepEqual(impactoPago(p, movs, ["m2", "m3"], "2026-02-15"),
     { capitalAntes: 10000000, capitalDespues: 6000000, cuotaAntes: 200000, cuotaDespues: 120000 });
   assert.equal(cuotaDe(2000000, 2.5), 50000);
+});
+
+import { estadoPrestamo as est2, validarPrestamo as valP2 } from "../js/motor.js";
+const PX = { id: "x", deudorId: "d", capitalInicial: 10000000, tasaMensual: 2, fechaDesembolso: "2026-01-15", fechaPrimerCobro: "2026-01-15" };
+const mv = (id, tipo, fecha, valor, c) => ({ id, prestamoId: "x", tipo, fecha, valor, createdAt: c });
+test("proximoCobro.porPagar descuenta el saldo a favor", () => {
+  // Interés 200k pagado el 15/02 y luego abono 4M el mismo día → cuota 120k, 80k a favor.
+  const movs = [mv("a", "interes", "2026-01-15", 200000, 1), mv("b", "interes", "2026-02-15", 200000, 2), mv("c", "capital", "2026-02-15", 4000000, 3)];
+  const e = est2(PX, movs, "2026-03-13");
+  assert.equal(e.proximoCobro.cuota, 120000);
+  assert.equal(e.proximoCobro.porPagar, 40000);
+  assert.equal(est2(PX, movs, "2026-03-15").interesHoy, 40000);
+});
+test("validarPrestamo con movimientos: capital menor que abonos y desembolso posterior a pagos", () => {
+  const movs = [mv("a", "interes", "2026-01-15", 200000, 1), mv("c", "capital", "2026-02-15", 4000000, 2)];
+  assert.ok(valP2({ ...PX, capitalInicial: 3000000 }, movs).capitalInicial);
+  assert.ok(valP2({ ...PX, fechaDesembolso: "2026-02-01", fechaPrimerCobro: "2026-02-01" }, movs).fechaDesembolso);
+  assert.deepEqual(valP2(PX, movs), {});
 });

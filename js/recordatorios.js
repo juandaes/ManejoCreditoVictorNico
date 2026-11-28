@@ -55,7 +55,7 @@ export function agruparCobros(datos, hoy) {
     } else if (estado.estado === "vence-hoy") {
       res.hoy.push({ ...base, fecha: hoy, valor: estado.interesPendiente });
     } else if (estado.estado === "vence-pronto" && estado.proximoCobro) {
-      res.proximos.push({ ...base, fecha: estado.proximoCobro.fecha, valor: estado.proximoCobro.cuota,
+      res.proximos.push({ ...base, fecha: estado.proximoCobro.fecha, valor: estado.proximoCobro.porPagar,
         diasParaVencer: dias(hoy, estado.proximoCobro.fecha) });
     }
   }
@@ -115,7 +115,7 @@ export function varsCobro(cobro, deudor, prestamo) {
   };
 }
 
-const icsTexto = s => String(s ?? "").replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+const icsTexto = s => String(s ?? "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 
 /**
  * Contenido .ics con un evento mensual de día completo, el día de cobro del préstamo.

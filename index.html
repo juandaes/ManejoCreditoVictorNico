@@ -665,7 +665,7 @@ function vistaPrestamo(id) {
   ev.sort((a, b) => b.fecha.localeCompare(a.fecha) || b.orden - a.orden || (b.c || 0) - (a.c || 0));
   const items = [];
   if (e.proximoCobro && !p.cerrado) {
-    items.push(`<li class="future"><span class="ic future">${I.clock}</span><span class="body"><span class="t1">Próximo cobro</span><span class="t2">${fmtFecha(e.proximoCobro.fecha)} · ${enDias(M.diasEntre(HOY, e.proximoCobro.fecha))}</span></span><span class="amt num">${money(e.proximoCobro.cuota)}</span></li>`);
+    items.push(`<li class="future"><span class="ic future">${I.clock}</span><span class="body"><span class="t1">Próximo cobro</span><span class="t2">${fmtFecha(e.proximoCobro.fecha)} · ${enDias(M.diasEntre(HOY, e.proximoCobro.fecha))}</span></span><span class="amt num">${money(e.proximoCobro.porPagar)}</span></li>`);
   }
   for (const x of ev) {
     if (x.per) {
@@ -912,7 +912,7 @@ function formPrestamo({ id, deudorId } = {}) {
           capitalInicial: parseMoney(f.capitalInicial.value), tasaMensual: parseTasa(f.tasaMensual.value),
           fechaDesembolso: f.fechaDesembolso.value, fechaPrimerCobro: f.fechaPrimerCobro.value || f.fechaDesembolso.value,
           notas: f.notas.value.trim(), cerrado: p?.cerrado || false };
-        const err = { ...M.validarPrestamo(nuevo) };
+        const err = { ...M.validarPrestamo(nuevo, p ? movsDe(p.id) : []) };
         if (!nuevo.deudorId) err.deudorId = "Elige el deudor.";
         if (Object.keys(err).length) { if (err.fechaPrimerCobro) $("details.adv", el).open = true; return marcarErrores(f, err); }
         try { const nid = await D.guardarPrestamo(nuevo); closeSheet(s); toast(p ? "Préstamo actualizado" : "Préstamo creado");
@@ -976,8 +976,11 @@ function formPago(prestamoId, movId) {
         } else if (tipo === "capital") {
           ch.push(["Todo el capital", cap]);
         } else {
-          if (e.interesPendiente) ch.push(["Interés pendiente + todo", e.interesPendiente + cap]);
-          else ch.push(["Cuota + todo", e.cuotaActual + cap]);
+          // Saldar todo: el interés se calcula ya con el abono total (un abono el día del cobro baja ese cobro).
+          if (cap > 0) {
+            const sim = M.estadoPrestamo(p, [...base, { id: "__sim", prestamoId: p.id, tipo: "capital", fecha, valor: cap, createdAt: Infinity }], fecha);
+            ch.push(["Saldar todo", sim.interesPendiente + cap]);
+          }
         }
         quick.innerHTML = ch.filter(([, v]) => v > 0).map(([l, v]) => `<button type="button" class="qchip" data-v="${v}">${l} · ${money(v)}</button>`).join("");
       };
@@ -1072,7 +1075,7 @@ function cobroDePrestamo(prestamoId) {
   for (const t of ["vencido", "hoy", "proximos"]) { const c = g?.[t]?.find(x => x.prestamoId === prestamoId); if (c) return c; }
   const p = datos.prestamos[prestamoId], e = estadoDe(prestamoId), d = deudorDe(p);
   return { prestamoId, deudorId: p.deudorId, nombre: d?.nombre + (p.nombre ? " · " + p.nombre : ""),
-    fecha: e?.proximoCobro?.fecha || HOY, valor: e?.interesPendiente || e?.proximoCobro?.cuota || e?.cuotaActual || 0,
+    fecha: e?.proximoCobro?.fecha || HOY, valor: e?.interesPendiente || (e?.proximoCobro ? e.proximoCobro.porPagar : e?.cuotaActual) || 0,
     diasAtraso: e?.diasAtraso || 0, diasParaVencer: e?.proximoCobro ? M.diasEntre(HOY, e.proximoCobro.fecha) : 0, estado: e };
 }
 function abrirWhatsApp(prestamoId) {

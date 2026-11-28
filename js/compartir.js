@@ -153,7 +153,7 @@ export async function imagenEstadoCuenta(d) {
   rrect(ctx, PAD - 24, y, W - (PAD - 24) * 2, 200, 36); ctx.fill();
   const totCol = estado.interesPendiente > 0 ? (mora ? C.danger : C.pending) : C.accent;
   texto(ctx, estado.interesPendiente > 0 ? "Interés por pagar hoy" : "Intereses al día", PAD + 24, y + 80, { font: f(34, 600), color: totCol });
-  let sub = mora ? `${estado.diasAtraso} días de atraso` : estado.proximoCobro ? `Próximo: ${money(estado.proximoCobro.cuota)} el ${fmtFechaCorta(estado.proximoCobro.fecha)}` : "";
+  let sub = mora ? `${estado.diasAtraso} días de atraso` : estado.proximoCobro ? `Próximo: ${money(estado.proximoCobro.porPagar)} el ${fmtFechaCorta(estado.proximoCobro.fecha)}` : "";
   if (estado.saldoFavor > 0) sub = `Saldo a favor: ${money(estado.saldoFavor)}`;
   texto(ctx, sub, PAD + 24, y + 140, { font: f(30), color: C.sec });
   texto(ctx, money(estado.interesPendiente), W - PAD - 24, y + 124, { font: f(64, 700, ROUNDED), color: totCol, align: "right" });
@@ -288,6 +288,6 @@ export function textoEstadoCuenta(d) {
   } else {
     partes.push("Intereses al día.");
   }
-  if (estado.proximoCobro) partes.push(`Próximo cobro: ${money(estado.proximoCobro.cuota)} el ${fmtFecha(estado.proximoCobro.fecha)}.`);
+  if (estado.proximoCobro) partes.push(`Próximo cobro: ${money(estado.proximoCobro.porPagar)} el ${fmtFecha(estado.proximoCobro.fecha)}.`);
   return partes.join(" ");
 }

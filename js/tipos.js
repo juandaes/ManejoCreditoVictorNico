@@ -65,7 +65,7 @@
  * @property {number} interesPendiente     interesVencido + interesHoy
  * @property {number} saldoFavor           Interés pagado de más que aún no se ha aplicado
  * @property {number} diasAtraso           Días desde el periodo con saldo más antiguo (fecha < hoy); 0 si no hay
- * @property {{fecha:string, cuota:number}|null} proximoCobro   Primer cobro con fecha > hoy (null si capital = 0); cuota ya descontando saldoFavor NO (cuota bruta)
+ * @property {{fecha:string, cuota:number, porPagar:number}|null} proximoCobro   Primer cobro con fecha > hoy (null si capital = 0); cuota ya descontando saldoFavor NO (cuota bruta)
  * @property {"al-dia"|"vence-pronto"|"vence-hoy"|"en-mora"|"pagado"} estado
  *           Prioridad: pagado (capital 0 y pendiente 0) > en-mora > vence-hoy > vence-pronto (próximo cobro en ≤ diasAviso días) > al-dia
  * @property {Periodo[]} periodos

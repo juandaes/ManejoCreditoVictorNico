@@ -36,7 +36,7 @@ test("generarICS: días 29, 30 y 31 se recortan a fin de mes", () => {
 });
 test("generarICS escapa comas y punto y coma", () => {
   const ics = generarICS({ ...DEMO.prestamos.p1, nombre: "Casa, lote; 2" }, DEMO.deudores.d1);
-  assert.match(ics, /SUMMARY:Cobro de intereses: Victor · Casa\\, lote\; 2/);
+  assert.ok(ics.includes(String.raw`SUMMARY:Cobro de intereses: Victor · Casa\, lote\; 2`));
 });
 
 /* ---- dependen de motor.js ---- */
@@ -100,4 +100,10 @@ test("varsCobro: vencido y próximo", () => {
   assert.equal(p.fecha, "22/03/2026");
   const msg = mensajeCobro(DEMO.config.plantillaCobro, v);
   assert.equal(msg, "Hola Nico, te recuerdo el pago de intereses de febrero y marzo 2026: $ 250.000. Total pendiente: $ 250.000.");
+});
+
+test("generarICS escapa ';' en el nombre", async () => {
+  const { generarICS } = await import("../js/recordatorios.js");
+  const ics = generarICS({ id: "x", nombre: "Moto; casa", capitalInicial: 1000000, tasaMensual: 2, fechaDesembolso: "2026-01-15", fechaPrimerCobro: "2026-01-15" }, { nombre: "Nico" });
+  assert.ok(ics.includes(String.raw`Moto\; casa`));
 });
