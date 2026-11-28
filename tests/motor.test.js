@@ -302,3 +302,46 @@ test("validarPrestamo con movimientos: capital menor que abonos y desembolso pos
   assert.ok(valP2({ ...PX, fechaDesembolso: "2026-02-01", fechaPrimerCobro: "2026-02-01" }, movs).fechaDesembolso);
   assert.deepEqual(valP2(PX, movs), {});
 });
+
+import { excesoPorAbono, estadoPrestamo as est3 } from "../js/motor.js";
+describe("excesoPorAbono (abono el día del cobro ya pagado)", () => {
+  const p = { id: "y", deudorId: "d", capitalInicial: 1000, tasaMensual: 1, fechaDesembolso: "2026-01-15", fechaPrimerCobro: "2026-01-15" };
+  const mv = (id, tipo, fecha, valor, c) => ({ id, prestamoId: "y", tipo, fecha, valor, createdAt: c });
+  const base = [mv("a", "interes", "2026-01-15", 10, 1), mv("b", "interes", "2026-02-15", 10, 2)];
+  test("ejemplo del usuario: pagó $10, abona $100 → sobra $1 y se corrige el pago a $9", () => {
+    const r = excesoPorAbono(p, base, [mv("__n", "capital", "2026-02-15", 100, 3)]);
+    assert.deepEqual(r, { fecha: "2026-02-15", cuotaAntes: 10, cuotaDespues: 9, pagado: 10, exceso: 1,
+      ajustes: [{ id: "b", valorAntes: 10, valorNuevo: 9 }],
+      capital: { extra: 1, ajustes: [{ id: "b", valorAntes: 10, valorNuevo: 9 }] } });
+    const corregido = [base[0], { ...base[1], valor: 9 }, mv("c", "capital", "2026-02-15", 100, 3)];
+    const e = est3(p, corregido, "2026-02-15");
+    assert.equal(e.saldoFavor, 0); assert.equal(e.interesPendiente, 0); assert.equal(e.proximoCobro.porPagar, 9);
+  });
+  test("pago mixto bien repartido ($9 + $100) no genera exceso", () => {
+    assert.equal(excesoPorAbono(p, [base[0]], [mv("__i", "interes", "2026-02-15", 9, 3), mv("__c", "capital", "2026-02-15", 100, 3)]), null);
+  });
+  test("mixto mal repartido ($10 + $100) ajusta el interés nuevo", () => {
+    const r = excesoPorAbono(p, [base[0]], [mv("__i", "interes", "2026-02-15", 10, 3), mv("__c", "capital", "2026-02-15", 100, 3)]);
+    assert.deepEqual(r.ajustes, [{ id: "__i", valorAntes: 10, valorNuevo: 9 }]);
+  });
+  test("abono a mitad de periodo no genera exceso", () => {
+    assert.equal(excesoPorAbono(p, base, [mv("__n", "capital", "2026-03-01", 100, 3)]), null);
+  });
+  test("abono de todo el capital el día del cobro: el interés pagado sobra completo", () => {
+    const r = excesoPorAbono(p, base, [mv("__n", "capital", "2026-02-15", 1000, 3)]);
+    assert.equal(r.cuotaDespues, 0); assert.equal(r.exceso, 10);
+    assert.deepEqual(r.ajustes, [{ id: "b", valorAntes: 10, valorNuevo: 0 }]);
+  });
+});
+
+test("excesoPorAbono: sumar al abono no deja saldo a favor (demo p1, abono 1M el 15/03)", async () => {
+  const { DEMO } = await import("../js/demo.js");
+  const p = DEMO.prestamos.p1, movs = Object.values(DEMO.movimientos);
+  const r = excesoPorAbono(p, movs, [{ id: "__n", prestamoId: "p1", tipo: "capital", fecha: "2026-03-15", valor: 1000000, createdAt: 99 }]);
+  assert.equal(r.exceso, 20000);
+  const abono = 1000000 + r.capital.extra;
+  const ajustados = movs.map(m => { const a = r.capital.ajustes.find(x => x.id === m.id); return a ? { ...m, valor: a.valorNuevo } : m; });
+  const e = est3(p, [...ajustados, { id: "n", prestamoId: "p1", tipo: "capital", fecha: "2026-03-15", valor: abono, createdAt: 99 }], "2026-03-20");
+  assert.equal(e.saldoFavor, 0); assert.equal(e.interesPendiente, 0);
+  assert.equal(abono + r.capital.ajustes[0].valorNuevo, 1000000 + 120000);
+});

@@ -219,6 +219,9 @@
   @media (prefers-color-scheme:dark){ .seg button[aria-checked=true]{background:var(--fill-2)} }
   .preview{margin-top:12px;border-radius:12px;padding:12px 14px;background:var(--accent-tint);font-size:.9375rem;line-height:1.45}
   .preview.ok{background:var(--ok-tint)} .preview.danger{background:var(--danger-tint);color:var(--label)}
+  .exceso{display:block;margin-top:10px;padding-top:10px;border-top:1px solid var(--sep)}
+  .exceso .opt{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
+  .exceso .opt input{width:20px;height:20px;flex:none;accent-color:var(--accent)}
   .preview b{font-family:var(--rounded);font-variant-numeric:tabular-nums}
   .preview .strike{text-decoration:line-through;color:var(--secondary)}
   .vars{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
@@ -988,6 +991,7 @@ function formPago(prestamoId, movId) {
       const f = $("form", el);
       const prevBox = $("#pg-prev", el), quick = $("#quick", el), hint = $("#valor-hint", el), split = $("#split", el), saveBtn = $("#pg-save", el), saveTop = $("[data-save]", el);
       let splitManual = false;
+      let opcionExceso = "corregir", exceso = null;   // abono el día de un cobro ya pagado con la cuota anterior
       const estadoBase = () => M.estadoPrestamo(p, base, HOY, { diasAviso: cfg().diasAviso });
       const setTipo = t => {
         tipo = t; splitManual = false;
@@ -1020,6 +1024,29 @@ function formPago(prestamoId, movId) {
         const vi = parseMoney(f.splitInteres.value), vc = parseMoney(f.splitCapital.value);
         return [vi && { ...comun, tipo: "interes", valor: vi }, vc && { ...comun, tipo: "capital", valor: vc }].filter(Boolean);
       };
+      // Aplica la opción elegida para el interés que sobra. Devuelve { lista, eliminar }.
+      const conAjuste = (lista0, exc) => {
+        if (!exc || opcionExceso === "favor") return { lista: lista0, eliminar: [] };
+        const lista = lista0.map((m, i) => ({ ...m, _tmp: m.id || "__n" + i }));
+        const eliminar = [];
+        const op = opcionExceso === "capital" ? exc.capital : exc;
+        for (const a of op.ajustes) {
+          const nuevo = lista.find(m => m._tmp === a.id);
+          if (nuevo) nuevo.valor = a.valorNuevo;
+          else if (a.valorNuevo > 0) lista.push({ ...base.find(m => m.id === a.id), valor: a.valorNuevo });
+          else eliminar.push(a.id);
+        }
+        if (opcionExceso === "capital") { const ab = lista.find(m => m.tipo === "capital"); if (ab) ab.valor += exc.capital.extra; }
+        return { lista: lista.filter(m => m.valor > 0).map(({ _tmp, ...m }) => m), eliminar };
+      };
+      const textoExceso = exc => {
+        const ab = movsNuevos(parseMoney(f.valor.value), f.fecha.value || HOY).find(m => m.tipo === "capital");
+        const op = (v, t) => `<label class="opt"><input type="radio" name="exceso" value="${v}"${opcionExceso === v ? " checked" : ""}> <span>${t}</span></label>`;
+        return `<div class="exceso" role="radiogroup" aria-label="Qué hacer con el interés que sobra"><b>El interés del ${fmtFechaCorta(exc.fecha)} baja de ${money(exc.cuotaAntes)} a ${money(exc.cuotaDespues)}</b> con este abono, y ya se habían pagado ${money(exc.pagado)}. ¿Qué hacemos con ${money(exc.exceso)}?`
+          + op("corregir", `Corregir el pago de interés a <b>${money(exc.pagado - exc.exceso)}</b>`)
+          + op("favor", `Dejar ${money(exc.exceso)} a favor para el próximo cobro`)
+          + op("capital", `Sumarlo al abono a capital (queda en ${money((ab?.valor || 0) + exc.capital.extra)})`) + `</div>`;
+      };
       let estadoValido = false;
       const validar = (lista, valor) => {
         if (!valor) return "Escribe el valor.";
@@ -1050,24 +1077,29 @@ function formPago(prestamoId, movId) {
         const err = validar(lista, valor);
         if (err) { estadoValido = false; if (valor) mostrar("danger", esc(err)); else prevBox.hidden = true; return sync(); }
         estadoValido = true;
-        // Vista previa
-        const cap = lista.filter(m => m.tipo === "capital").reduce((s2, m) => s2 + m.valor, 0);
-        const int = lista.filter(m => m.tipo === "interes").reduce((s2, m) => s2 + m.valor, 0);
+        try { exceso = M.excesoPorAbono(p, base, lista.map((m, i) => ({ ...m, id: m.id || "__n" + i, createdAt: Date.now() + i }))); } catch (er) { console.error(er); exceso = null; }
+        // Vista previa (con la opción elegida para el interés que sobra)
+        const vista = conAjuste(lista, exceso).lista;
+        const idsVista = new Set(vista.map(m => m.id).filter(Boolean));
+        const baseV = base.filter(m => !idsVista.has(m.id) && !(exceso && opcionExceso !== "favor" && (opcionExceso === "capital" ? exceso.capital : exceso).ajustes.some(a => a.id === m.id && a.valorNuevo === 0)));
+        const cap = vista.filter(m => m.tipo === "capital").reduce((s2, m) => s2 + m.valor, 0);
+        const int = vista.filter(m => m.tipo === "interes").reduce((s2, m) => s2 + m.valor, 0);
         let html = "";
         if (cap) {
-          const conInt = [...base, ...lista.filter(m => m.tipo === "interes").map((m, i) => ({ ...m, id: m.id || "__i" + i, createdAt: Date.now() }))];
-          const sim = M.simularAbono(p, edit ? base : conInt, cap, fecha);
+          const conInt = [...baseV, ...vista.filter(m => m.tipo === "interes").map((m, i) => ({ ...m, id: m.id || "__i" + i, createdAt: Date.now() }))];
+          const sim = M.simularAbono(p, edit ? baseV : conInt, cap, fecha);
           if (sim.error) { estadoValido = false; mostrar("danger", esc(sim.error)); return sync(); }
           html += `Nueva cuota mensual: <b>${money(sim.cuotaDespues)}</b> <span class="strike num">(antes ${money(sim.cuotaAntes)})</span><br><span class="small">Capital: ${money(sim.capitalAntes)} → <b>${money(sim.capitalDespues)}</b>${sim.capitalDespues === 0 ? " · ¡queda saldado!" : ""}</span>`;
         }
         if (int) {
           try {
-            const tmp = [...base, ...lista.map((m, i) => ({ ...m, id: m.id || "__n" + i, createdAt: Date.now() + i }))];
+            const tmp = [...baseV, ...vista.map((m, i) => ({ ...m, id: m.id || "__n" + i, createdAt: Date.now() + i }))];
             const e2 = M.estadoPrestamo(p, tmp, HOY, { diasAviso: cfg().diasAviso });
             html += (html ? "<br>" : "") + (e2.saldoFavor ? `Interés al día. Queda <b>${money(e2.saldoFavor)}</b> a favor para el próximo cobro.`
               : e2.interesPendiente ? `Después del pago quedan <b>${money(e2.interesPendiente)}</b> de interés pendiente.` : `Con este pago el interés queda <b>al día</b>.`);
           } catch (er) { console.error(er); }
         }
+        if (exceso) html += (html ? "<br>" : "") + textoExceso(exceso);
         mostrar("ok", html);
         sync();
       };
@@ -1077,6 +1109,7 @@ function formPago(prestamoId, movId) {
       bindMoney(f.splitInteres, () => { splitManual = true; const t = parseMoney(f.valor.value), vi = parseMoney(f.splitInteres.value); f.splitCapital.value = nfMiles.format(Math.max(0, t - vi)); actualizar(); });
       bindMoney(f.splitCapital, () => { splitManual = true; const t = parseMoney(f.valor.value), vc = parseMoney(f.splitCapital.value); f.splitInteres.value = nfMiles.format(Math.max(0, t - vc)); actualizar(); });
       f.fecha.addEventListener("change", actualizar);
+      prevBox.addEventListener("change", ev => { if (ev.target.name === "exceso") { opcionExceso = ev.target.value; actualizar(); $(`input[name=exceso][value=${opcionExceso}]`, prevBox)?.focus(); } });
       quick.addEventListener("click", ev => { const b = ev.target.closest("[data-v]"); if (b) { setMoney(f.valor, +b.dataset.v); f.valor.focus(); } });
       $$(".seg button", el).forEach(b => b.addEventListener("click", () => setTipo(b.dataset.tipo)));
       // Por defecto: interés si hay pendiente o próximo cobro
@@ -1085,9 +1118,9 @@ function formPago(prestamoId, movId) {
         ev.preventDefault();
         actualizar();
         if (!estadoValido) { f.valor.focus(); return; }
-        const lista = movsNuevos(parseMoney(f.valor.value), f.fecha.value || HOY);
+        const { lista, eliminar } = conAjuste(movsNuevos(parseMoney(f.valor.value), f.fecha.value || HOY), exceso);
         try {
-          const ids = await D.guardarMovimientos(lista);
+          const ids = await D.guardarMovimientos(lista, eliminar);
           closeSheet(s);
           const msg = edit ? "Movimiento actualizado" : tipo === "capital" ? "Abono registrado" : tipo === "mixto" ? "Pago mixto registrado" : "Pago registrado";
           toast(msg, { label: "Recibo", fn: () => compartirRecibo(ids[0]) });

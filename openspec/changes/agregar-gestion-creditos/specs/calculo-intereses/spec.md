@@ -45,10 +45,25 @@ Los pagos de interés SHALL aplicarse al periodo pendiente más antiguo primero,
 - **WHEN** no hay nada pendiente y se pagan $200.000 de interés
 - **THEN** queda un saldo a favor de $200.000 que se aplica al próximo cobro
 
-#### Scenario: Saldo a favor por abono el día del cobro
-- **WHEN** el 15/02 se pagan $200.000 de interés y ese mismo día se abonan $4.000.000 al préstamo de $10.000.000 al 2 %
-- **THEN** la cuota del 15/02 queda en $120.000 y sobran $80.000 a favor
-- **AND** el próximo cobro (15/03) muestra $40.000 por pagar, en la app, en WhatsApp y en la imagen
+#### Scenario: Saldo a favor elegido por el usuario
+- **WHEN** el usuario elige "Dejar a favor" al abonar el mismo día de un cobro ya pagado (ver requisito siguiente)
+- **THEN** lo que sobra se descuenta del próximo cobro, en la app, en WhatsApp y en la imagen
+
+### Requirement: Abono el día de un cobro ya pagado
+Cuando se registra un abono a capital en la fecha de un cobro cuyo interés ya se pagó con la cuota anterior, la app SHALL avisar que la cuota de ese día baja y SHALL ofrecer tres opciones para lo que sobra: corregir el pago de interés a la cuota nueva (opción por defecto), dejarlo a favor para el próximo cobro, o sumarlo al abono a capital de forma que abono + interés sumen lo mismo que se entregó.
+
+#### Scenario: Corregir el pago (por defecto)
+- **WHEN** el préstamo es de $1.000 al 1 %, el día del cobro se registró un pago de interés de $10 y luego un abono de $100
+- **THEN** la app muestra "El interés baja de $10 a $9 … ¿Qué hacemos con $1?" con "Corregir el pago de interés a $9" seleccionado
+- **AND** al guardar, el pago de interés queda en $9, el capital en $900 y no hay saldo a favor
+
+#### Scenario: Pago mixto bien repartido
+- **WHEN** el día del cobro se registra un pago mixto de $109
+- **THEN** la app propone $9 a interés y $100 a capital y no muestra el aviso
+
+#### Scenario: Sumar al abono
+- **WHEN** el usuario elige "Sumarlo al abono a capital"
+- **THEN** el abono sube y el interés baja en lo necesario para que no quede saldo a favor ni interés pendiente
 
 ### Requirement: Validaciones del cálculo
 La app SHALL rechazar abonos mayores que el capital vigente en su fecha, movimientos con fecha anterior al desembolso y valores que no sean enteros positivos.

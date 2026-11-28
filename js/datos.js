@@ -214,7 +214,8 @@ export async function eliminarPrestamo(id) {
 }
 
 /** Guarda 1 o 2 movimientos (pago mixto: se asigna un grupoId común si son 2 nuevos). @param {Movimiento[]} movs @returns {Promise<string[]>} ids */
-export async function guardarMovimientos(movs) {
+/** @param {string[]} [eliminar] ids de movimientos a borrar en la misma escritura (p. ej. un pago de interés que queda en 0). */
+export async function guardarMovimientos(movs, eliminar = []) {
   const b = requerirBackend();
   const lista = Array.isArray(movs) ? movs : [movs];
   const nuevos = lista.filter(m => !m.id);
@@ -229,6 +230,7 @@ export async function guardarMovimientos(movs) {
     upd[`movimientos/${id}`] = limpiar({ ...m, grupoId, createdAt: previo?.createdAt ?? m.createdAt ?? ahora + i });
     ids.push(id);
   });
+  for (const id of eliminar) upd[`movimientos/${id}`] = null;
   await b.aplicar(upd);
   return ids;
 }

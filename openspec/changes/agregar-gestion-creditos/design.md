@@ -77,6 +77,10 @@ Si el mes no tiene ese día (p. ej. el 31), se usa el último día del mes. El p
 - Un abono a mitad de periodo baja la cuota desde el siguiente cobro. El interés ya cobrado de ese
   periodo no se recalcula ni se devuelve (decisión 7.1).
 
+- Si el interés de ese día **ya se había pagado** con la cuota anterior y luego se registra el abono, `excesoPorAbono`
+  detecta lo que sobra y el formulario ofrece: corregir el pago a la cuota nueva (por defecto), dejarlo a favor, o
+  sumarlo al abono (resuelto para que abono + interés = lo entregado).
+
 **Generación.** Se generan periodos mientras `fechaCobro(k) ≤ hoy` y el capital vigente sea mayor que 0.
 También se calcula el **próximo cobro** (el primer periodo con fecha mayor que hoy) para mostrarlo.
 

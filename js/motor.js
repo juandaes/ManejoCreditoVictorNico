@@ -274,3 +274,52 @@ export function impactoPago(prestamo, movs, ids, fecha) {
   const capitalAntes = capitalEn(prestamo, sin, fecha), capitalDespues = capitalEn(prestamo, movs, fecha);
   return { capitalAntes, capitalDespues, cuotaAntes: cuotaDe(capitalAntes, prestamo.tasaMensual), cuotaDespues: cuotaDe(capitalDespues, prestamo.tasaMensual) };
 }
+
+/**
+ * Abono el mismo día de un cobro cuyo interés ya se pagó con el valor anterior.
+ * Como el interés es anticipado, el abono baja la cuota de ese día (p. ej. de $10 a $9) y lo ya pagado sobra.
+ * @param {Movimiento[]} movs  movimientos guardados del préstamo (sin el que se está editando)
+ * @param {Movimiento[]} nuevos movimientos que se van a guardar (los nuevos pueden traer id temporal)
+ * @returns {null | {fecha:string, cuotaAntes:number, cuotaDespues:number, pagado:number, exceso:number,
+ *                   ajustes:{id:string, valorAntes:number, valorNuevo:number}[]}}
+ *   ajustes: pagos de interés a reducir (del más reciente al más antiguo) para que lo pagado ese día sea la cuota nueva.
+ *   capital: alternativa "sumar el exceso al abono": cuánto subir el abono (extra) y cómo ajustar los pagos de interés para
+ *            que abono + interés sigan sumando lo mismo y no quede saldo a favor (el abono mayor vuelve a bajar la cuota).
+ */
+export function excesoPorAbono(prestamo, movs, nuevos) {
+  const abonos = nuevos.filter(m => m.tipo === "capital" && m.valor > 0);
+  if (!abonos.length) return null;
+  const ids = new Set(nuevos.map(m => m.id).filter(Boolean));
+  const resto = movs.filter(m => !ids.has(m.id));
+  for (const fecha of [...new Set(abonos.map(m => m.fecha))]) {
+    const antesMovs = [...resto, ...nuevos.filter(m => !(m.tipo === "capital" && m.fecha === fecha))];
+    const despuesMovs = [...resto, ...nuevos];
+    const antes = generarPeriodos(prestamo, antesMovs, fecha).find(p => p.fecha === fecha);
+    if (!antes || antes.aplicado <= 0) continue;
+    const despues = generarPeriodos(prestamo, despuesMovs, fecha).find(p => p.fecha === fecha);
+    const cuotaDespues = despues ? despues.cuota : 0;
+    const exceso = antes.aplicado - cuotaDespues;
+    if (exceso <= 0) continue;
+    const reducir = total => {
+      const ajustes = [];
+      let falta = total;
+      for (const pg of [...antes.pagos].reverse()) {
+        if (falta <= 0) break;
+        const mov = antesMovs.find(m => m.id === pg.movId);
+        const quitar = Math.min(falta, pg.valor);
+        ajustes.push({ id: pg.movId, valorAntes: mov.valor, valorNuevo: mov.valor - quitar });
+        falta -= quitar;
+      }
+      return ajustes;
+    };
+    // Sumar al abono: buscar x (abono total del día) con x + cuota(capital − x) = abonos + pagado.
+    const A = abonos.filter(m => m.fecha === fecha).reduce((s, m) => s + m.valor, 0);
+    const C0 = antes.capitalBase, T = A + antes.aplicado;
+    let x = Math.min(C0, A + exceso);
+    for (let i = 0; i < 20; i++) { const nx = Math.min(C0, T - cuotaDe(C0 - x, prestamo.tasaMensual)); if (nx === x) break; x = nx; }
+    const interesCap = T - x;
+    return { fecha, cuotaAntes: antes.cuota, cuotaDespues, pagado: antes.aplicado, exceso, ajustes: reducir(exceso),
+      capital: { extra: x - A, ajustes: reducir(antes.aplicado - interesCap) } };
+  }
+  return null;
+}
