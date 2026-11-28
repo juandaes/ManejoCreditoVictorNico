@@ -124,3 +124,82 @@ test("eliminarMovimientos borra un pago mixto en una escritura y se puede restau
   await D.restaurar(snap); await new Promise(r => setTimeout(r, 5));
   assert.ok(ultimo.movimientos.m2 && ultimo.movimientos.m3);
 });
+
+// ---- Caja ----
+test("demo entrega cuentas y caja con id", () => {
+  assert.equal(ultimo.cuentas.c1.nombre, "Bancolombia ahorros");
+  assert.equal(ultimo.cuentas.c1.id, "c1");
+  assert.equal(ultimo.caja.o1.tipo, "traslado");
+  assert.equal(ultimo.caja.o1.id, "o1");
+  assert.equal(ultimo.movimientos.m1.cuentaId, "c1");
+});
+
+test("guardarCuenta: crear con valores por defecto y principal exclusiva", async () => {
+  const id = await datos.guardarCuenta({ nombre: "Nequi", tipo: "banco", fechaSaldoInicial: "2026-03-01", principal: true });
+  await tick();
+  const c = ultimo.cuentas[id];
+  assert.equal(c.saldoInicial, 0);
+  assert.equal(c.archivada, false);
+  assert.equal(c.principal, true);
+  assert.equal(ultimo.cuentas.c1.principal, false);
+  assert.equal(ultimo.cuentas.c1.nombre, "Bancolombia ahorros");
+  assert.ok(c.createdAt > 0);
+});
+
+test("guardarCuenta: editar conserva createdAt y permite archivar", async () => {
+  await datos.guardarCuenta({ ...ultimo.cuentas.c2, archivada: true });
+  await tick();
+  assert.equal(ultimo.cuentas.c2.archivada, true);
+  assert.equal(ultimo.cuentas.c2.createdAt, 2);
+});
+
+test("eliminarCuenta en uso lanza error; sin uso se borra y se puede restaurar", async () => {
+  await assert.rejects(datos.eliminarCuenta("c1"), /archívala/);
+  const id = await datos.guardarCuenta({ nombre: "Sin uso", tipo: "efectivo", fechaSaldoInicial: "2026-03-01" });
+  await tick();
+  const snap = await datos.eliminarCuenta(id);
+  await tick();
+  assert.equal(ultimo.cuentas[id], undefined);
+  await datos.restaurar(snap);
+  await tick();
+  assert.equal(ultimo.cuentas[id].nombre, "Sin uso");
+});
+
+test("eliminarCuenta: en uso solo como destino de traslado también lanza error", async () => {
+  const id = await datos.guardarCuenta({ nombre: "Destino", tipo: "banco", fechaSaldoInicial: "2026-03-01" });
+  await datos.guardarOperacion({ tipo: "traslado", fecha: "2026-03-05", valor: 1000, cuentaId: "c1", cuentaDestinoId: id });
+  await tick();
+  await assert.rejects(datos.eliminarCuenta(id), /archívala/);
+});
+
+test("guardarOperacion y eliminarOperacion con deshacer", async () => {
+  const id = await datos.guardarOperacion({ tipo: "retiro", fecha: "2026-03-12", valor: 50000, cuentaId: "c2", concepto: "Taxi", cuentaDestinoId: "c1" });
+  await tick();
+  assert.equal(ultimo.caja[id].valor, 50000);
+  assert.equal(ultimo.caja[id].cuentaDestinoId, undefined, "solo los traslados guardan destino");
+  const snap = await datos.eliminarOperacion(id);
+  await tick();
+  assert.equal(ultimo.caja[id], undefined);
+  await datos.restaurar(snap);
+  await tick();
+  assert.equal(ultimo.caja[id].concepto, "Taxi");
+});
+
+test("cuentaId null o ausente en movimientos y préstamos no rompe", async () => {
+  const [a, b] = await datos.guardarMovimientos([
+    { prestamoId: "p1", tipo: "interes", fecha: "2026-03-20", valor: 1000, cuentaId: null },
+    { prestamoId: "p1", tipo: "capital", fecha: "2026-03-20", valor: 1000, cuentaId: undefined },
+  ]);
+  const pid = await datos.guardarPrestamo({ deudorId: "d1", capitalInicial: 1000, tasaMensual: 1, fechaDesembolso: "2026-03-01", cuentaId: undefined });
+  await tick();
+  assert.ok(!ultimo.movimientos[a].cuentaId);
+  assert.ok(!("cuentaId" in ultimo.movimientos[b]));
+  assert.ok(!("cuentaId" in ultimo.prestamos[pid]));
+});
+
+test("eliminarDeudor no toca cuentas ni caja", async () => {
+  await datos.eliminarDeudor("d1");
+  await tick();
+  assert.ok(ultimo.cuentas.c1);
+  assert.equal(Object.keys(ultimo.caja).length, 2);
+});

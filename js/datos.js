@@ -24,16 +24,16 @@ const firebaseConfig = {
 };
 export const BASE = "creditos/main";
 const SDK = "https://www.gstatic.com/firebasejs/12.16.0";
-const COLECCIONES = ["deudores", "prestamos", "movimientos"];
+const COLECCIONES = ["deudores", "prestamos", "movimientos", "cuentas", "caja"];
 const CONFIG_DEFECTO = { ...DEMO.config };
 
 /* ---------- estado del módulo ---------- */
-/** Árbol actual sin ids: {config, deudores, prestamos, movimientos} */
+/** Árbol actual sin ids: {config, deudores, prestamos, movimientos, cuentas, caja} */
 let arbol = vacio();
 /** Backend activo: {aplicar(upd):Promise<void>, nuevoId(col):string} */
 let backend = null;
 
-function vacio() { return { config: {}, deudores: {}, prestamos: {}, movimientos: {} }; }
+function vacio() { return { config: {}, deudores: {}, prestamos: {}, movimientos: {}, cuentas: {}, caja: {} }; }
 const clonar = o => (o == null ? o : JSON.parse(JSON.stringify(o)));
 
 /** Quita `id` y los valores undefined (Firebase los rechaza). */
@@ -118,7 +118,7 @@ async function backendFirebase({ onDatos, onError, onConexion }) {
   }
   const { ref, onValue, update, push } = fdb;
   arbol = vacio();
-  // Se notifica cuando las 4 rutas han llegado al menos una vez (evita pintar datos a medias).
+  // Se notifica cuando todas las rutas han llegado al menos una vez (evita pintar datos a medias).
   const llegadas = new Set();
   const PARTES = ["config", ...COLECCIONES];
   const errorLectura = e => {
@@ -250,14 +250,43 @@ export async function guardarConfig(config) {
   await requerirBackend().aplicar({ config: limpiar({ ...CONFIG_DEFECTO, ...arbol.config, ...config }) });
 }
 
-// ---- Caja (contratos; implementación: subagente "datos") ----
-// Datos ahora incluye `cuentas` y `caja` (objetos indexados por id, con id dentro). guardarMovimientos/guardarPrestamo
-// guardan `cuentaId` tal como venga (null = sin asignar).
+// ---- Caja: cuentas (lugares del dinero) y operaciones (retiro / ingreso / traslado) ----
+// Datos incluye `cuentas` y `caja` (siempre objetos). guardarMovimientos/guardarPrestamo guardan `cuentaId`
+// tal como venga (null o ausente = sin asignar).
+
+/** ¿La cuenta aparece en pagos, préstamos u operaciones? (revisa el árbol local) */
+function cuentaUsada(id) {
+  const usa = o => Object.values(o || {}).some(v => v && (v.cuentaId === id || v.cuentaDestinoId === id));
+  return usa(arbol.movimientos) || usa(arbol.prestamos) || usa(arbol.caja);
+}
+
 /** Crea o actualiza. Si principal=true, desmarca las demás en la misma escritura. @returns {Promise<string>} id */
-export async function guardarCuenta(cuenta) { throw new Error("TODO"); }
-/** Borra solo si no está en uso (ver caja.cuentaEnUso); si está en uso lanza Error("La cuenta tiene movimientos; archívala"). @returns {Promise<Object>} snapshot */
-export async function eliminarCuenta(id) { throw new Error("TODO"); }
+export async function guardarCuenta(cuenta) {
+  const b = requerirBackend();
+  const id = cuenta.id || b.nuevoId("cuentas");
+  const previo = arbol.cuentas?.[id];
+  const nodo = limpiar({ saldoInicial: 0, principal: false, archivada: false, ...cuenta,
+    createdAt: previo?.createdAt ?? cuenta.createdAt ?? Date.now() });
+  const upd = { [`cuentas/${id}`]: nodo };
+  if (nodo.principal) {
+    for (const [otro, v] of Object.entries(arbol.cuentas || {})) if (otro !== id && v.principal) upd[`cuentas/${otro}/principal`] = false;
+  }
+  await b.aplicar(upd);
+  return id;
+}
+
+/** Borra solo si no está en uso; si lo está lanza Error. @returns {Promise<Object>} snapshot */
+export async function eliminarCuenta(id) {
+  if (cuentaUsada(id)) throw new Error("La cuenta tiene movimientos; archívala en lugar de borrarla.");
+  return borrarRutas([`cuentas/${id}`]);
+}
+
 /** @returns {Promise<string>} id */
-export async function guardarOperacion(op) { throw new Error("TODO"); }
+export async function guardarOperacion(op) {
+  const o = { ...op };
+  if (o.tipo !== "traslado") delete o.cuentaDestinoId;
+  return guardarNodo("caja", o);
+}
+
 /** @returns {Promise<Object>} snapshot */
-export async function eliminarOperacion(id) { throw new Error("TODO"); }
+export async function eliminarOperacion(id) { return borrarRutas([`caja/${id}`]); }
